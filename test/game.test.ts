@@ -10,6 +10,8 @@ import type { GameState } from '../src/game/game.ts'
 import {
   activate,
   buy,
+  bulkMax,
+  bulkPrice,
   buyMany,
   buyTalent,
   catchUp,
@@ -724,6 +726,16 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
   assert.ok(reborn.parts >= 9)
   for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
   assert.deepEqual(reborn.stats, crowned.stats)
+})
+
+test('bulkPrice somme la hausse et bulkMax borde au solde', () => {
+  const state = { ...newGame(), balance: 210 * scale }
+  assert.equal(bulkPrice(state, 'pc', 3), 210)
+  assert.equal(bulkPrice(state, 'fan', 1), 90)
+  assert.equal(bulkPrice(state, 'click', 2), 0)
+  assert.equal(bulkMax(state, 'pc'), 3)
+  assert.equal(bulkMax({ ...newGame(), balance: 91 * scale }, 'pc'), 2)
+  assert.equal(bulkMax(state, 'cpu'), 0)
 })
 
 test('un incident à décision se paie pour être coupé court', () => {

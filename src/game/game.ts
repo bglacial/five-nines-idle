@@ -315,6 +315,38 @@ export function buy(state: GameState, id: string): GameState {
   return grantAchievements(next)
 }
 
+function bulkTotal(state: GameState, id: string, count: number): number {
+  const machine = Object.hasOwn(equipment, id) ? equipment[id] : undefined
+  if (!machine) return 0
+  const owned = state.inventory[id] ?? 0
+  const difficulty = difficulties[state.difficulty]
+  let total = 0
+  for (let i = 0; i < count; i++) {
+    total += Math.ceil(machine.price * machine.growth ** (owned + i) * difficulty.price)
+  }
+  return total
+}
+
+export function bulkPrice(state: GameState, id: string, count: number): number {
+  return bulkTotal(state, id, count)
+}
+
+export function bulkMax(state: GameState, id: string): number {
+  const machine = Object.hasOwn(equipment, id) ? equipment[id] : undefined
+  if (!machine) return 0
+  const owned = state.inventory[id] ?? 0
+  const difficulty = difficulties[state.difficulty]
+  let total = 0
+  let count = 0
+  while (count < 500) {
+    const price = Math.ceil(machine.price * machine.growth ** (owned + count) * difficulty.price)
+    if (total + price > state.balance / scale) break
+    total += price
+    count++
+  }
+  return count
+}
+
 export function buyMany(state: GameState, id: string, count: number): { state: GameState; bought: number } {
   let next = state
   let bought = 0

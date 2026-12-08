@@ -158,6 +158,15 @@
           </section>
 
           <div class="store">
+            <div class="store-tools">
+              <span id="bulk-label" role="status">Achat ×1</span>
+              <span class="bulk-buttons" role="group" aria-label="Quantité d’achat">
+                <button id="bulk-1" type="button" aria-pressed="true">×1</button>
+                <button id="bulk-10" type="button" aria-pressed="false">×10</button>
+                <button id="bulk-max" type="button" aria-pressed="false">max</button>
+              </span>
+              <span class="shortcut-hint">1 · 2 · 3 · M</span>
+            </div>
             <section aria-labelledby="equipment-heading">
               <h2 id="equipment-heading">Équipement</h2>
               <ul id="equipment" class="offer-list"></ul>
@@ -196,6 +205,14 @@
             <summary>Nouvelle partie</summary>
             <div class="reset-confirm">
               <p id="reset-note">La progression sauvegardée sera effacée.</p>
+              <p class="difficulty-row">
+                <label for="difficulty-select">Difficulté</label>
+                <select id="difficulty-select">
+                  <option value="detente">Détente</option>
+                  <option value="standard">Standard</option>
+                  <option value="expert">Expert</option>
+                </select>
+              </p>
               <button id="reset-game" type="button">Confirmer la réinitialisation</button>
             </div>
           </details>
@@ -261,6 +278,8 @@
         <ul id="prestige-keep" class="dialog-list"></ul>
         <h3>Remis à zéro</h3>
         <ul id="prestige-lose" class="dialog-list"></ul>
+        <h3>Talents</h3>
+        <ul id="talent-list" class="dialog-list"></ul>
         <div class="dialog-actions">
           <button id="prestige-confirm" type="button">Confirmer l’introduction</button>
         </div>

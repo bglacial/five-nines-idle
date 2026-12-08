@@ -19,15 +19,23 @@ function isCounter(value: unknown): value is number {
 }
 
 function isKnownList(value: unknown, catalog: object): value is string[] {
-  return Array.isArray(value)
-    && value.every((id) => typeof id === 'string' && Object.hasOwn(catalog, id))
-    && new Set(value).size === value.length
+  return (
+    Array.isArray(value) &&
+    value.every((id) => typeof id === 'string' && Object.hasOwn(catalog, id)) &&
+    new Set(value).size === value.length
+  )
 }
 
 function parseState(data: Record<string, unknown>): GameState | undefined {
   const { balance, traffic, inventory, upgrades: bought, contracts: active, roomReady } = data
-  if (!isCounter(balance) || !isCounter(traffic) || !isRecord(inventory)
-    || !isKnownList(bought, upgrades) || !isKnownList(active, contracts) || typeof roomReady !== 'boolean') {
+  if (
+    !isCounter(balance) ||
+    !isCounter(traffic) ||
+    !isRecord(inventory) ||
+    !isKnownList(bought, upgrades) ||
+    !isKnownList(active, contracts) ||
+    typeof roomReady !== 'boolean'
+  ) {
     return undefined
   }
 
@@ -40,37 +48,67 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
   if (data.schemaVersion === 1) return withHorizons({ ...newGame(), ...legacy }, data)
 
   const { datacenterReady, pausedContracts, awardedContracts, serviceHistory } = data
-  if (typeof datacenterReady !== 'boolean' || !isKnownList(pausedContracts, contracts) || !isRecord(serviceHistory)
-    || !isKnownList(awardedContracts, contracts)
-    || ![...pausedContracts, ...awardedContracts].every((id) => active.includes(id) && contracts[id]?.sla)) return undefined
+  if (
+    typeof datacenterReady !== 'boolean' ||
+    !isKnownList(pausedContracts, contracts) ||
+    !isRecord(serviceHistory) ||
+    !isKnownList(awardedContracts, contracts) ||
+    ![...pausedContracts, ...awardedContracts].every((id) => active.includes(id) && contracts[id]?.sla)
+  )
+    return undefined
 
   const windows: Record<string, number[]> = {}
   for (const [id, samples] of Object.entries(serviceHistory)) {
-    if (!active.includes(id) || !contracts[id]?.sla || pausedContracts.includes(id)
-      || !Array.isArray(samples) || samples.length === 0 || samples.length > tuning.serviceWindow
-      || !samples.every((sample) => isCounter(sample) && sample <= serviceScale)) return undefined
+    if (
+      !active.includes(id) ||
+      !contracts[id]?.sla ||
+      pausedContracts.includes(id) ||
+      !Array.isArray(samples) ||
+      samples.length === 0 ||
+      samples.length > tuning.serviceWindow ||
+      !samples.every((sample) => isCounter(sample) && sample <= serviceScale)
+    )
+      return undefined
     windows[id] = samples
   }
-  return withHorizons({ ...newGame(), ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows }, data)
+  return withHorizons(
+    { ...newGame(), ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows },
+    data,
+  )
 }
 
 function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
   const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen } = data
-  if ((aiReady !== undefined && typeof aiReady !== 'boolean')
-    || (lastSeen !== undefined && lastSeen !== null && !isCounter(lastSeen))
-    || (victory !== undefined && typeof victory !== 'boolean')
-    || (parts !== undefined && !isCounter(parts))
-    || (prestiges !== undefined && !isCounter(prestiges))
-    || (incidentCooldown !== undefined && !isCounter(incidentCooldown))
-    || (earned !== undefined && !isKnownList(earned, achievementIds))) return undefined
+  if (
+    (aiReady !== undefined && typeof aiReady !== 'boolean') ||
+    (lastSeen !== undefined && lastSeen !== null && !isCounter(lastSeen)) ||
+    (victory !== undefined && typeof victory !== 'boolean') ||
+    (parts !== undefined && !isCounter(parts)) ||
+    (prestiges !== undefined && !isCounter(prestiges)) ||
+    (incidentCooldown !== undefined && !isCounter(incidentCooldown)) ||
+    (earned !== undefined && !isKnownList(earned, achievementIds))
+  )
+    return undefined
   if (incident !== undefined && incident !== null) {
-    if (!isRecord(incident) || typeof incident.id !== 'string' || !Object.hasOwn(incidents, incident.id)
-      || !isCounter(incident.left) || incident.left === 0) return undefined
+    if (
+      !isRecord(incident) ||
+      typeof incident.id !== 'string' ||
+      !Object.hasOwn(incidents, incident.id) ||
+      !isCounter(incident.left) ||
+      incident.left === 0
+    )
+      return undefined
   }
   let counter: GameState['stats'] | undefined
   if (stats !== undefined) {
-    if (!isRecord(stats) || !isCounter(stats.clicks) || !isCounter(stats.earned)
-      || !isCounter(stats.seconds) || !isCounter(stats.incidents)) return undefined
+    if (
+      !isRecord(stats) ||
+      !isCounter(stats.clicks) ||
+      !isCounter(stats.earned) ||
+      !isCounter(stats.seconds) ||
+      !isCounter(stats.incidents)
+    )
+      return undefined
     counter = { clicks: stats.clicks, earned: stats.earned, seconds: stats.seconds, incidents: stats.incidents }
   }
   return {
@@ -79,7 +117,10 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     victory: victory ?? base.victory,
     parts: parts ?? base.parts,
     prestiges: prestiges ?? base.prestiges,
-    incident: incident === null || incident === undefined ? null : { id: (incident as { id: string }).id, left: (incident as { left: number }).left },
+    incident:
+      incident === null || incident === undefined
+        ? null
+        : { id: (incident as { id: string }).id, left: (incident as { left: number }).left },
     incidentCooldown: incidentCooldown ?? base.incidentCooldown,
     stats: counter ?? base.stats,
     achievements: earned ?? base.achievements,

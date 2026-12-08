@@ -33,27 +33,30 @@
 ### Task 1 : Catalogue — nouvelles ères, incidents, exigences étendues
 
 **Files:**
+
 - Modify: `src/content/catalog.ts`
 - Test: `test/game.test.mjs` (test « le catalogue est cohérent… »)
 
 **Interfaces:**
+
 - Produces: `Requirement` étendu `{ datacenterReady: true } | { aiReady: true }` ; `equipment['gpu-cluster'|'cryo-cooling'|'orbital-module'|'laser-link']` avec champ optionnel `inference?: number` ; `upgrades['overclock']` ; `contracts['chatbot'|'generative'|'training'|'deepspace']` avec champ optionnel `inference?: number` ; `export const incidents: Readonly<Record<string, Incident>>` avec `Incident = { name, message, duration, weight, capacityMultiplier?, coolingMultiplier?, demandMultiplier?, electricityMultiplier? }` ; `tuning` étendu : `aiReward: 50_000`, `victoryReward: 100_000`, `aiEquipment: 'gpu-cluster'`, `aiQuantity: 2`, `aiContracts: ['chatbot','generative']`, `victoryContract: 'deepspace'`, `incidentChance: 0.006`, `incidentCooldown: 45`, `offlineCap: 3_600`, `offlineEfficiency: 0.6`, `prestigeBonus: 0.05`.
 
 Valeurs cataloguées :
-| id | prix | hausse | effets | exigence |
-| --- | ---: | ---: | --- | --- |
-| `gpu-cluster` | 45 000 | 1.8 | inference 40, heat 26, electricity 11 | `{ datacenterReady: true }` |
-| `cryo-cooling` | 20 000 | 1.7 | cooling 90, electricity 4.5 | `{ datacenterReady: true }` |
-| `orbital-module` | 120 000 | 2 | capacity 200, inference 60, heat 0, electricity 25 | `{ aiReady: true }` |
-| `laser-link` | 60 000 | 1.9 | bandwidth 400, electricity 6 | `{ aiReady: true }` |
-| `overclock` (upgrade) | 80 000 | — | capacityMultiplier 1.35 | `{ purchase: 'gpu-cluster', quantity: 2 }` |
 
-| contrat | demande | taux | SLA | exigence |
-| --- | ---: | ---: | --- | --- |
-| `chatbot` | inference 25 | 3 | — | `{ datacenterReady: true }` |
-| `generative` | inference 60 | 4.5 | 97 / −80 / prime 25 000 | `{ contract: 'chatbot' }` |
-| `training` | inference 120 | 2.5 | — | `{ contract: 'generative' }` |
-| `deepspace` | 300 | 5 | 99 / −400 / prime 100 000 | `{ aiReady: true }` |
+| id                    |    prix | hausse | effets                                             | exigence                                   |
+| --------------------- | ------: | -----: | -------------------------------------------------- | ------------------------------------------ |
+| `gpu-cluster`         |  45 000 |    1.8 | inference 40, heat 26, electricity 11              | `{ datacenterReady: true }`                |
+| `cryo-cooling`        |  20 000 |    1.7 | cooling 90, electricity 4.5                        | `{ datacenterReady: true }`                |
+| `orbital-module`      | 120 000 |      2 | capacity 200, inference 60, heat 0, electricity 25 | `{ aiReady: true }`                        |
+| `laser-link`          |  60 000 |    1.9 | bandwidth 400, electricity 6                       | `{ aiReady: true }`                        |
+| `overclock` (upgrade) |  80 000 |      — | capacityMultiplier 1.35                            | `{ purchase: 'gpu-cluster', quantity: 2 }` |
+
+| contrat      |       demande | taux | SLA                       | exigence                     |
+| ------------ | ------------: | ---: | ------------------------- | ---------------------------- |
+| `chatbot`    |  inference 25 |    3 | —                         | `{ datacenterReady: true }`  |
+| `generative` |  inference 60 |  4.5 | 97 / −80 / prime 25 000   | `{ contract: 'chatbot' }`    |
+| `training`   | inference 120 |  2.5 | —                         | `{ contract: 'generative' }` |
+| `deepspace`  |           300 |    5 | 99 / −400 / prime 100 000 | `{ aiReady: true }`          |
 
 Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling ×0.65, weight 2), `pic` (20 s, demand ×1.3, weight 3), `surge` (20 s, electricity ×1.6, weight 2), chacun avec `name` et `message` français.
 
@@ -66,10 +69,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 2 : Moteur — capacité d'inférence et multiplicateur de prestige
 
 **Files:**
+
 - Modify: `src/game/game.ts` (`GameState` + champs `aiReady`, `victory`, `parts` ; `economy`)
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `economy(state)` renvoie en plus : `inferenceCapacity`, `inferenceDemand`, `inferenceServed`, `revenueMultiplier`, `incident: Incident | null` (celui actif d'après `state.incident`).
 - Règles : `inferenceCapacity = Σ inventory[id] * item.inference` puis × `capacityMultiplier` des améliorations ; facteur thermique partagé avec la capacité classique ; `inferenceServed = min(inferenceDemand, inferenceCapacity * thermal)` ; la bande passante ne bride **pas** l'inférence ; les recettes des contrats = `delivered * (rate ?? creditsPerRequest) * revenueMultiplier` avec `revenueMultiplier = 1 + tuning.prestigeBonus * parts` ; `delivered` d'un contrat d'inférence = `contract.inference * shareInference` avec `shareInference = inferenceDemand > 0 ? inferenceServed / inferenceDemand : 0` ; les services SLA d'inférence échantillonnent `shareInference` comme les autres.
 
@@ -82,10 +87,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 3 : Moteur — jalons Empire de l'IA et Cloud orbital
 
 **Files:**
+
 - Modify: `src/game/game.ts`
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `aiConditions(state, stats)` → `{ clusters, contracts, served, profitable }` : clusters = `inventory[tuning.aiEquipment] >= tuning.aiQuantity` ; contracts = `tuning.aiContracts` tous signés ; served = `inferenceDemand > 0 && inferenceServed === inferenceDemand` ; profitable = `profit > 0`.
 - `victoryConditions(state, stats)` → `{ contract, served, profitable }` : contrat `tuning.victoryContract` signé, `served === demand` (demande classique totale), `profit > 0`.
 - `tick` pose `aiReady` (+ `tuning.aiReward` au solde, une fois) et `victory` (+ `tuning.victoryReward`, une fois), `aiReady` exige `datacenterReady`.
@@ -97,10 +104,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 4 : Moteur — incidents aléatoires injectables
 
 **Files:**
+
 - Modify: `src/game/game.ts` (`GameState.incident`, `.incidentCooldown`, `tick(state, rng?)`)
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `tick(state, rng: () => number = Math.random)` : décrémente `incident.left` (null à 0, puis `incidentCooldown = tuning.incidentCooldown`) ; sinon décrémente `incidentCooldown` ; sinon si `state.contracts.length >= 2 && stats.demand + stats.inferenceDemand > 0 && rng() < tuning.incidentChance` → incident tiré au poids (`incidents` du catalogue) avec `left = duration`, `stats.incidents + 1`.
 - `economy` applique les multiplicateurs de l'incident actif à capacity / cooling / demande totale / électricité **avant** calcul du served ; la fenêtre SLA continue d'être échantillonnée normalement.
 
@@ -111,11 +120,13 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 5 : Moteur — succès
 
 **Files:**
+
 - Create: `src/content/achievements.ts`
 - Modify: `src/game/game.ts` (`GameState.achievements`, `checkAchievements`, `unlockAchievement`)
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `Achievement = { id, name, hint, check: (state: GameState, stats: ReturnType<typeof economy>) => boolean }` ; `export const achievements: readonly Achievement[]` (~28, ids en kebab-case : `first-click`, `clicks-100`, `clicks-10k`, `first-pc`, `pc-10`, `first-rack`, `room`, `datacenter`, `ai`, `victory`, `balance-1k`, `balance-100k`, `balance-1m`, `traffic-10k`, `traffic-1m`, `traffic-100m`, `all-contracts`, `all-bonuses`, `first-bonus`, `incident-survive`, `incidents-10`, `prestige-1`, `prestige-3`, `parts-10`, `challenge-1`, `challenge-all`, `offline`, `saturated`).
 - `checkAchievements(state, stats = economy(state)): string[]` — ids newly satisfaits pas déjà dans `state.achievements`.
 - `grantAchievements(state, stats?): GameState` — ajoute les ids à `state.achievements` (appelé en fin de `tick`, `buy`, `activate`, `clickRequest`, `doPrestige`, `catchUp`).
@@ -128,10 +139,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 6 : Moteur — prestige « Introduction en bourse »
 
 **Files:**
+
 - Modify: `src/game/game.ts`
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `prestigeParts(state) = Math.floor(Math.cbrt(state.stats.earned / 20_000))` ; `prestigeGain(state) = max(0, prestigeParts(state) - state.parts)` ; `doPrestige(state): GameState` — no-op si `!state.datacenterReady` ou `prestigeGain === 0` ; sinon `{ ...newGame(), parts: prestigeParts(state), prestiges: state.prestiges + 1, stats: state.stats, achievements: state.achievements, lastSeen: state.lastSeen }` + `grantAchievements`.
 - `stats.earned` : somme des profits positifs par tick (et primes de contrat/jalon), cumulé **y compris** à travers les prestiges ; `stats.clicks` incrémenté par `clickRequest`.
 
@@ -143,10 +156,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 7 : Moteur — production hors-ligne plafonnée
 
 **Files:**
+
 - Modify: `src/game/game.ts` (`GameState.lastSeen: number | null`)
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `catchUp(state, seconds: number): { state: GameState; earned: number; seconds: number }` — `seconds = min(floor(seconds), tuning.offlineCap)` ; boucle `seconds` fois : `profit = economy(state).profit`, `balance = add(balance, profit * tuning.offlineEfficiency)`, `traffic += served`, `earned += max(0, profit) * efficiency` ; pas d'échantillonnage SLA, pas d'incident, `stats.seconds` inchangé ; `grantAchievements` une fois à la fin ; renvoie `earned` en crédits entiers et `seconds` plafonné ; `seconds <= 0` → no-op.
 
 - [ ] **Step 1 : Test échouant** — état rentable (`blog` + 1 PC) : `catchUp(state, 120)` → `seconds === 120`, `earned === profit * 0.6 * 120` arrondi, `traffic` accru de `5 * 120` ; `catchUp(state, 10_000)` → `seconds === 3_600` ; état déficitaire → `earned === 0` et solde borné à 0 ; `catchUp(state, 0)` no-op.
@@ -156,10 +171,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 8 : Sauvegarde schéma 3 + migrations
 
 **Files:**
+
 - Modify: `src/save.ts`
 - Test: `test/save.test.mjs`
 
 **Interfaces:**
+
 - `schemaVersion = 3` ; `parseState` accepte 1, 2, 3 : champs v3 (`aiReady`, `victory`, `achievements`, `parts`, `prestiges`, `stats`, `incident`, `incidentCooldown`, `lastSeen`) optionnels à l'entrée, complétés par défauts ; valides en sortie : booléens, `isKnownList(achievements, achievements)`, entiers sûrs ≥ 0, `stats` = 4 entiers sûrs, `incident` null ou `{ id connu, left entier > 0 }`, `lastSeen` entier ≥ 0 ou null.
 - `saveGame` inchangé côté signature ; met à jour `test/save.test.mjs` : assertion `schemaVersion` → 3 ; ajout d'un cas « sauvegarde v2 complète migrée en v3 avec défauts » et d'un cas « incident inconnu rejeté ».
 
@@ -172,11 +189,13 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 9 : Mode Défis — définitions et bot de test
 
 **Files:**
+
 - Create: `src/content/challenges.ts`
 - Modify: `test/game.test.mjs`
 - Test: `test/game.test.mjs`
 
 **Interfaces:**
+
 - `Challenge = { id, name, briefing, timeLimit, start: () => GameState, succeeded: (state, stats, elapsed) => boolean }` ; `export const challenges: readonly Challenge[]` :
   - `premier-pas` « Premier pas » — 180 s — démarrer à 0 — gagner 100 CR de solde.
   - `la-grappe` « La grappe » — 480 s — démarrer avec `blog`+`shop` signés, 300 CR — servir 20 req/s.
@@ -192,10 +211,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 10 : UI — ères, incidents, inférence, toasts, scène
 
 **Files:**
+
 - Modify: `index.html`, `src/ui/view.ts`, `src/style.css`
 - Create: `src/assets/ai-hall.svg`, `src/assets/orbital-hall.svg`, `src/assets/gpu.svg`, `src/assets/orbital.svg`
 
 **Interfaces:**
+
 - `view.render` gère : frise d'ères (5 jetons, `aria-current="step"`), bannière d'incident (`#incident-banner` avec nom + message + secondes restantes), lecture « Inférence servie / demande » dans la télémétrie (visible dès qu'un contrat d'inférence existe ou `aiReady`), fond de scène par ère (`era-0..era-3` classes sur `#scene`, croisiements comme `server-art`), jetons d'inventire étendus (`gpu`, `orbital`), props de machine `gpu`/`orbital` visibles selon l'ère, `view.toast(title, message)` (conteneur `#toasts`, `aria-live="polite"`, auto-retrait 4 s, respect `prefers-reduced-motion`).
 - SVG : dioramas isométriques découpés dans la palette existante (fond `#0c111a`, acier `#4c5152`→`#1e2a32`, LEDs `#97d1ac`/`#ceab65`) ; `gpu.svg` (nœud GPU large, ailettes, LEDs vertes) et `orbital.svg` (rack fuselé avec hublot étoilé) dans le style des matrices isométriques de `rack.svg`.
 
@@ -207,10 +228,12 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 11 : UI — dialogues (défis, succès, stats, prestige, hors-ligne, victoire) et barre supérieure
 
 **Files:**
+
 - Modify: `index.html`, `src/ui/view.ts` (ou nouveau `src/ui/dialogs.ts`), `src/main.ts`, `src/style.css`
 - Create: `src/ui/sound.ts`, `src/ui/dialogs.ts`
 
 **Interfaces:**
+
 - `createSound(settings: { muted: boolean }): { play(name): void; setMuted(m: boolean): void }` — noms : `click`, `buy`, `contract`, `milestone`, `incident`, `achievement`, `error`, `victory`, `challenge` ; bouchons WebAudio (oscillateur + envelope), contexte péré au premier geste ; préférence persistée `racktopia.settings`.
 - `createDialogs(...)` : liste des défis (record temps par défi depuis `racktopia.records`, bouton Lancer), grille des succès (obtenus/non avec indice), statistiques (clics, requêtes, temps de jeu, incidents, prestiges, parts), panneau prestige (gain de parts, liste conservé/perdu, confirmation), modale hors-ligne (durée + crédits gagnés), modale victoire (stats + Continuer / Prestige).
 - `main.ts` : interrupteur de mode — quand un défi tourne, l'horloge de carrière est suspendue et le tick porte l'état du défi avec `rng = () => 1` et un compteur `elapsed` ; succès du défi → record + `unlockAchievement('challenge-1'|'challenge-all')` sur l'état de carrière + toast ; échec/abandon → retour carrière ; `catchUp` au chargement avec modale ; sons branchés sur clic/achat/contrat/jalon/incident/succès/victoire ; boutons `#btn-challenges`, `#btn-achievements`, `#btn-stats`, `#btn-sound` dans la topbar ; entrée prestige dans le footer dès `datacenterReady`.
@@ -223,6 +246,7 @@ Incidents : `panne` (25 s, capacity ×0.7, weight 3), `canicule` (30 s, cooling 
 ### Task 12 : Documentation et vérification finale
 
 **Files:**
+
 - Modify: `README.md`, `PLAN-DE-DEVELOPPEMENT.md` (section « après certification »), `docs/superpowers/specs/…-design.md` (note : génération d'images bloquée par crédits → visuels vectoriels originaux).
 - Test: parcours simulés mis à jour (durées réelles des ères IA/orbitale dans les diagnostics de test).
 

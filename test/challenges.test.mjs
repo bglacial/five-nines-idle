@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { challenges } from '../src/content/challenges.ts'
-import { buy, economy, newGame, scale, tick } from '../src/game/game.ts'
+import { buy, economy, scale, tick } from '../src/game/game.ts'
 
 function play(id, strategy) {
   const def = challenges.find((challenge) => challenge.id === id)

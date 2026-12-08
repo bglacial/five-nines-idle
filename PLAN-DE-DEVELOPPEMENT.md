@@ -12,12 +12,12 @@ Racktopia est un clicker 2D de gestion de datacenter. Le joueur traite d’abord
 
 ## 2. Prototype jouable — du clic au premier rack
 
-| Phase de jeu | Ce que fait et comprend le joueur | Condition de passage |
-| --- | --- | --- |
-| Amorçage | Partir de 0 crédit, gagner 1 crédit par clic et choisir entre améliorer le clic et acheter son premier PC. | Le prix du PC est atteint par le clic. Le blog est activable dès le départ. |
-| Automatisation | Acheter un PC à 30 crédits pour obtenir 2 req/s de capacité. Avec le blog actif, le premier PC génère un profit même sans clic. | Le débit servi et le profit automatique sont visibles et augmentent le solde. |
-| Gestion | Constater que les PC supplémentaires finissent par dépasser la demande du blog. Activer la boutique en ligne lorsqu’elle se débloque, puis choisir entre capacité, refroidissement et efficacité. | Le joueur peut expliquer quelle contrainte limite le débit ou le profit et agir dessus. |
-| Salle serveur | Acheter un rack à partir de 180 crédits pour ajouter 12 req/s, puis stabiliser l’installation. | Un rack est installé, les deux contrats sont actifs, toute la demande est servie et le profit automatique est strictement positif. Le jalon se déclenche une seule fois. |
+| Phase de jeu   | Ce que fait et comprend le joueur                                                                                                                                                                 | Condition de passage                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Amorçage       | Partir de 0 crédit, gagner 1 crédit par clic et choisir entre améliorer le clic et acheter son premier PC.                                                                                        | Le prix du PC est atteint par le clic. Le blog est activable dès le départ.                                                                                              |
+| Automatisation | Acheter un PC à 30 crédits pour obtenir 2 req/s de capacité. Avec le blog actif, le premier PC génère un profit même sans clic.                                                                   | Le débit servi et le profit automatique sont visibles et augmentent le solde.                                                                                            |
+| Gestion        | Constater que les PC supplémentaires finissent par dépasser la demande du blog. Activer la boutique en ligne lorsqu’elle se débloque, puis choisir entre capacité, refroidissement et efficacité. | Le joueur peut expliquer quelle contrainte limite le débit ou le profit et agir dessus.                                                                                  |
+| Salle serveur  | Acheter un rack à partir de 180 crédits pour ajouter 12 req/s, puis stabiliser l’installation.                                                                                                    | Un rack est installé, les deux contrats sont actifs, toute la demande est servie et le profit automatique est strictement positif. Le jalon se déclenche une seule fois. |
 
 Les prix et capacités initiaux de la démo servent de repères. L’amélioration du clic coûte 20 crédits et ajoute 1 crédit par clic. Les deux contrats sont cumulables et activables une seule fois. La boutique est déverrouillée après l’achat d’un premier PC, puis son seuil pourra être ajusté pendant les essais de rythme. Le clic reste disponible, y compris quand l’exploitation est déficitaire.
 
@@ -34,13 +34,13 @@ Les prix et capacités initiaux de la démo servent de repères. L’améliorati
 
 **Direction visuelle proposée.** Une coupe 2D du garage montre le PC de départ, puis les tours, racks et ventilateurs achetés. Le passage en salle serveur change le décor. La pièce reflète l’inventaire et laisse les actions aux boutons. Prévoir un jeu de visuels originaux pour le garage, la salle, le PC, le rack et la ventilation. Une palette graphite avec des voyants ambrés et verts évoque le matériel, avec des libellés pour indiquer les états.
 
-| Zone | Disposition et comportement |
-| --- | --- |
-| Solde et action | Garder « Traiter une requête » près du solde. Le gain s’affiche immédiatement sous la forme « +1 crédit », puis suit l’amélioration du clic. Une réaction visuelle brève confirme l’action. |
-| Diagnostic | Montrer « Débit servi / demande », la capacité effective et le « Profit net / s ». En cas de chaleur et de demande insuffisante simultanées, rendre les deux causes visibles. Donner une action concrète, par exemple « Refroidissement insuffisant. Ajoute un ventilateur. » |
-| Boutique | Afficher effet et prochain prix sur chaque carte. Montrer « Il manque 12 crédits », « Requiert 1 PC » ou « Acheté » selon l’état. Le prix et l’inventaire se mettent à jour dès l’achat. |
-| Contrats | Afficher le nom, la demande ajoutée et le prérequis. Après activation, afficher « Actif » et recalculer immédiatement le diagnostic. |
-| Scène et jalon | À gauche sur ordinateur, afficher la pièce et regrouper les machines si elles débordent. À droite, garder les commandes et chiffres. Sur téléphone, afficher d’abord l’action et le diagnostic, puis la boutique, les contrats et la scène compacte. À l’arrivée du jalon, afficher « Salle serveur opérationnelle » et laisser les commandes disponibles. |
+| Zone            | Disposition et comportement                                                                                                                                                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solde et action | Garder « Traiter une requête » près du solde. Le gain s’affiche immédiatement sous la forme « +1 crédit », puis suit l’amélioration du clic. Une réaction visuelle brève confirme l’action.                                                                                                                                                                |
+| Diagnostic      | Montrer « Débit servi / demande », la capacité effective et le « Profit net / s ». En cas de chaleur et de demande insuffisante simultanées, rendre les deux causes visibles. Donner une action concrète, par exemple « Refroidissement insuffisant. Ajoute un ventilateur. »                                                                              |
+| Boutique        | Afficher effet et prochain prix sur chaque carte. Montrer « Il manque 12 crédits », « Requiert 1 PC » ou « Acheté » selon l’état. Le prix et l’inventaire se mettent à jour dès l’achat.                                                                                                                                                                   |
+| Contrats        | Afficher le nom, la demande ajoutée et le prérequis. Après activation, afficher « Actif » et recalculer immédiatement le diagnostic.                                                                                                                                                                                                                       |
+| Scène et jalon  | À gauche sur ordinateur, afficher la pièce et regrouper les machines si elles débordent. À droite, garder les commandes et chiffres. Sur téléphone, afficher d’abord l’action et le diagnostic, puis la boutique, les contrats et la scène compacte. À l’arrivée du jalon, afficher « Salle serveur opérationnelle » et laisser les commandes disponibles. |
 
 Prévoir des boutons natifs utilisables au clavier et au tactile, un focus visible, un contraste lisible et un ordre de tabulation cohérent avec l’affichage. Respecter `prefers-reduced-motion`. Les annonces au lecteur d’écran concernent les actions, erreurs et jalons. Les variations de solde à chaque seconde restent consultables sur demande.
 
@@ -58,28 +58,28 @@ Prévoir des boutons natifs utilisables au clavier et au tactile, un focus visib
 
 Les **définitions** contiennent les valeurs et les conditions de déblocage. La **partie** conserve les identifiants stables et leur état. Les **règles** calculent ce que ces données produisent. Une ligne de catalogue peut ainsi suffire pour ajouter un serveur ou un contrat qui suit des règles existantes. Toute nouvelle mécanique rejoint le moteur quand une ère en a besoin.
 
-| Lot après le MVP | Contenu et évolution du modèle | Critère de livraison |
-| --- | --- | --- |
-| Catalogue enrichi | Ajouter un serveur économe, un refroidissement industriel et un troisième contrat à la salle serveur. Prévoir un tableau par famille avec identifiant, libellé, prix ou tarif, prérequis et effets pris en charge. | Le serveur et le contrat apparaissent, se débloquent et fonctionnent via les écrans existants après ajout au catalogue. Une sauvegarde du MVP se recharge. |
-| Datacenter | Ajouter la bande passante comme troisième plafond du débit. Introduire le débit servi par contrat et un engagement de service calculé sur une fenêtre connue. Commencer par répartir le débit au prorata de la demande. Calculer recettes et pénalités par contrat. | Un lien saturé devient le goulot, sa mise à niveau restaure le débit et le joueur voit le risque de pénalité avant de signer. |
-| Cloud mondial | Passer de l’installation unique à plusieurs sites, chacun avec matériel et limites propres. Affecter les contrats à un site, puis introduire la répartition du trafic et les réplicas. | Une ancienne partie retrouve son inventaire dans le site initial et deux sites peuvent servir des charges distinctes. |
-| Empire de l’IA | Introduire les GPU et les charges d’inférence. Ajouter un type de capacité et des contrats qui le requièrent, avec leurs propres unités. | La capacité GPU répond aux charges d’inférence et sa consommation pèse sur le bilan énergétique du site. |
-| Cloud orbital | Réutiliser les sites et les contrats pour un premier site orbital. Ajouter une limite d’énergie propre au site et un objectif de fin de partie. | La dernière ère demande une nouvelle décision de dimensionnement et possède un objectif atteignable. |
+| Lot après le MVP  | Contenu et évolution du modèle                                                                                                                                                                                                                                      | Critère de livraison                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalogue enrichi | Ajouter un serveur économe, un refroidissement industriel et un troisième contrat à la salle serveur. Prévoir un tableau par famille avec identifiant, libellé, prix ou tarif, prérequis et effets pris en charge.                                                  | Le serveur et le contrat apparaissent, se débloquent et fonctionnent via les écrans existants après ajout au catalogue. Une sauvegarde du MVP se recharge. |
+| Datacenter        | Ajouter la bande passante comme troisième plafond du débit. Introduire le débit servi par contrat et un engagement de service calculé sur une fenêtre connue. Commencer par répartir le débit au prorata de la demande. Calculer recettes et pénalités par contrat. | Un lien saturé devient le goulot, sa mise à niveau restaure le débit et le joueur voit le risque de pénalité avant de signer.                              |
+| Cloud mondial     | Passer de l’installation unique à plusieurs sites, chacun avec matériel et limites propres. Affecter les contrats à un site, puis introduire la répartition du trafic et les réplicas.                                                                              | Une ancienne partie retrouve son inventaire dans le site initial et deux sites peuvent servir des charges distinctes.                                      |
+| Empire de l’IA    | Introduire les GPU et les charges d’inférence. Ajouter un type de capacité et des contrats qui le requièrent, avec leurs propres unités.                                                                                                                            | La capacité GPU répond aux charges d’inférence et sa consommation pèse sur le bilan énergétique du site.                                                   |
+| Cloud orbital     | Réutiliser les sites et les contrats pour un premier site orbital. Ajouter une limite d’énergie propre au site et un objectif de fin de partie.                                                                                                                     | La dernière ère demande une nouvelle décision de dimensionnement et possède un objectif atteignable.                                                       |
 
 Reporter les incidents, la production hors ligne et le prestige à des lots distincts. Les incidents viennent après les engagements de service. La production hors ligne demande une politique de durée plafonnée. Le prestige s’appuie sur une boucle complète et doit annoncer ce qui sera conservé avant confirmation.
 
 ### Contenu débloqué après la certification
 
-| Équipement | Identifiant | Prix initial | Prérequis | Effets par unité |
-| --- | --- | ---: | --- | --- |
-| Serveur économe | `eco-server` | 2 400 CR | Salle serveur certifiée | +24 req/s de capacité, +10 de chaleur, 4,2 CR/s d’électricité |
-| Refroidissement industriel | `industrial-cooling` | 1 500 CR | Salle serveur certifiée | +16 de refroidissement, 0,8 CR/s d’électricité |
+| Équipement                 | Identifiant          | Prix initial | Prérequis               | Effets par unité                                              |
+| -------------------------- | -------------------- | -----------: | ----------------------- | ------------------------------------------------------------- |
+| Serveur économe            | `eco-server`         |     2 400 CR | Salle serveur certifiée | +24 req/s de capacité, +10 de chaleur, 4,2 CR/s d’électricité |
+| Refroidissement industriel | `industrial-cooling` |     1 500 CR | Salle serveur certifiée | +16 de refroidissement, 0,8 CR/s d’électricité                |
 
 Le prix de chaque équipement double après chaque achat.
 
-| Contrat | Identifiant | Tarif | Prérequis | Effet |
-| --- | --- | --- | --- | --- |
-| Vidéo à la demande | `video` | 1 CR par requête servie | Salle serveur certifiée | +32 req/s de demande, soit 50 req/s au total avec les deux premiers contrats |
+| Contrat            | Identifiant | Tarif                   | Prérequis               | Effet                                                                        |
+| ------------------ | ----------- | ----------------------- | ----------------------- | ---------------------------------------------------------------------------- |
+| Vidéo à la demande | `video`     | 1 CR par requête servie | Salle serveur certifiée | +32 req/s de demande, soit 50 req/s au total avec les deux premiers contrats |
 
 ### Compatibilité et contrôle du contenu
 
@@ -93,11 +93,11 @@ Le lot d'extension a été implémenté au-delà du plan initial : ères **Empir
 
 ## Validation avant livraison
 
-| Niveau | Vérifications prioritaires |
-| --- | --- |
-| Moteur | Gain manuel, prix croissants, achat refusé sans mutation, contrat activé une seule fois, plafonds de demande et de capacité, déficit avec solde à zéro, effet du refroidissement et conditions du jalon. |
-| Persistance | Aller-retour d’une partie active, reprise après actualisation, sauvegarde corrompue, échec d’écriture, chargement d’un format antérieur dès la première migration. |
-| Navigateur | Partie complète sur la version compilée. Parcours clavier sur ordinateur et essai tactile sur Chrome Android et Safari iOS. Vérifier les achats rapides, le focus après un achat et la reprise de la simulation après un changement d’onglet. |
-| Contenu | Ajout d’un équipement et d’un contrat aux règles existantes via le seul catalogue. Vérifier le déblocage, l’effet économique et la reprise d’une partie antérieure. |
+| Niveau      | Vérifications prioritaires                                                                                                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moteur      | Gain manuel, prix croissants, achat refusé sans mutation, contrat activé une seule fois, plafonds de demande et de capacité, déficit avec solde à zéro, effet du refroidissement et conditions du jalon.                                      |
+| Persistance | Aller-retour d’une partie active, reprise après actualisation, sauvegarde corrompue, échec d’écriture, chargement d’un format antérieur dès la première migration.                                                                            |
+| Navigateur  | Partie complète sur la version compilée. Parcours clavier sur ordinateur et essai tactile sur Chrome Android et Safari iOS. Vérifier les achats rapides, le focus après un achat et la reprise de la simulation après un changement d’onglet. |
+| Contenu     | Ajout d’un équipement et d’un contrat aux règles existantes via le seul catalogue. Vérifier le déblocage, l’effet économique et la reprise d’une partie antérieure.                                                                           |
 
 Ordre de livraison proposé **socle → prototype jouable → design → sauvegarde et équilibrage → catalogue enrichi → nouvelles ères**. Le réglage final du rythme, les visuels et l’ordre des lots après le MVP seront affinés avec les premiers essais.

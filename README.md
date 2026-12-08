@@ -38,23 +38,23 @@ La capacité d'inférence (req/s GPU) se sert indépendamment de la capacité cl
 
 ### Modes de jeu et prolongation
 
-| Mécanique | Description |
-| --- | --- |
-| **Défis** | Cinq scénarios chronométrés joués dans une session isolée (la carrière reprend ensuite). Records de temps conservés localement. |
-| **Succès** | 28 succès à débloquer, toast et annonce lecteur d'écran, panneau dédié. |
-| **Incidents** | Panne, canicule, pic de trafic ou surge électrique : multiplicateurs temporaires, bannière dans la scène, RNG injectable pour les tests. |
+| Mécanique                  | Description                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Défis**                  | Cinq scénarios chronométrés joués dans une session isolée (la carrière reprend ensuite). Records de temps conservés localement.                                                       |
+| **Succès**                 | 28 succès à débloquer, toast et annonce lecteur d'écran, panneau dédié.                                                                                                               |
+| **Incidents**              | Panne, canicule, pic de trafic ou surge électrique : multiplicateurs temporaires, bannière dans la scène, RNG injectable pour les tests.                                              |
 | **Introduction en bourse** | Prestige disponible dès le datacenter : les parts gagnées (`cbrt(gains/20 000)`) rapportent +5 % de recettes chacune ; succès, parts et statistiques survivent à la réinitialisation. |
-| **Hors-ligne** | Au retour, la production plafonnée (60 min, 60 % d'efficacité) est versée et expliquée dans une modale. |
-| **Sons** | Bouchons WebAudio synthétisés (aucun asset audio), bouton muet persisté. |
+| **Hors-ligne**             | Au retour, la production plafonnée (60 min, 60 % d'efficacité) est versée et expliquée dans une modale.                                                                               |
+| **Sons**                   | Bouchons WebAudio synthétisés (aucun asset audio), bouton muet persisté.                                                                                                              |
 
 ## Développer et vérifier
 
-| Commande | Résultat |
-| --- | --- |
-| `npm run typecheck` | Vérifie les types TypeScript. |
-| `npm test` | Teste le moteur, le catalogue, l'horloge, la sauvegarde et les défis. |
-| `npm run build` | Vérifie les types et compile le jeu statique dans `dist/`. |
-| `npm run preview` | Sert le build localement. |
+| Commande            | Résultat                                                              |
+| ------------------- | --------------------------------------------------------------------- |
+| `npm run typecheck` | Vérifie les types TypeScript.                                         |
+| `npm test`          | Teste le moteur, le catalogue, l'horloge, la sauvegarde et les défis. |
+| `npm run build`     | Vérifie les types et compile le jeu statique dans `dist/`.            |
+| `npm run preview`   | Sert le build localement.                                             |
 
 - Le catalogue et les paramètres de jeu se trouvent dans [`src/content/catalog.ts`](src/content/catalog.ts). Les prix et prérequis sont lus par le moteur et l’interface.
 - Le moteur et l’horloge sont dans [`src/game/`](src/game/). Les montants sont conservés en millièmes de crédit. Le moteur reste indépendant du DOM.

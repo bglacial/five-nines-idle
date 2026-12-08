@@ -3,7 +3,26 @@ import { test } from 'node:test'
 import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
-import { activate, buy, catchUp, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, signedShare, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
+import {
+  activate,
+  buy,
+  catchUp,
+  checkAchievements,
+  clickRequest,
+  doPrestige,
+  economy,
+  getOffer,
+  grantAchievements,
+  newGame,
+  prestigeGain,
+  prestigeParts,
+  roomConditions,
+  scale,
+  signedShare,
+  tick,
+  toggleService,
+  unlockAchievement,
+} from '../src/game/game.ts'
 
 test('le clic finance le premier PC, le contrat met la production en route', () => {
   let state = newGame()
@@ -75,8 +94,12 @@ test('la certification déverrouille le nouveau matériel et le troisième contr
 
 test('le réseau répartit le débit au prorata et le contrat sort de pénalité avec la fenêtre glissante', () => {
   let state = {
-    ...newGame(), roomReady: true, balance: 30_000 * scale, traffic: 100_000 * scale,
-    inventory: { pc: 7, rack: 1, fan: 2, 'eco-server': 3, 'industrial-cooling': 3 }, contracts: ['blog', 'shop'],
+    ...newGame(),
+    roomReady: true,
+    balance: 30_000 * scale,
+    traffic: 100_000 * scale,
+    inventory: { pc: 7, rack: 1, fan: 2, 'eco-server': 3, 'industrial-cooling': 3 },
+    contracts: ['blog', 'shop'],
   }
   assert.equal(buy(state, 'uplink'), state)
   assert.equal(activate(state, 'backup'), state)
@@ -88,7 +111,10 @@ test('le réseau répartit le débit au prorata et le contrat sort de pénalité
   assert.equal(saturated.bandwidth, 50)
   assert.equal(saturated.served, 50)
   assert.equal(saturated.penalties, 22)
-  assert.deepEqual(saturated.services.map(({ delivered }) => delivered), [3.125, 8.125, 20, 18.75])
+  assert.deepEqual(
+    saturated.services.map(({ delivered }) => delivered),
+    [3.125, 8.125, 20, 18.75],
+  )
   assert.equal(saturated.services.find(({ id }) => id === 'backup').revenue, 23.4375)
 
   for (let i = 0; i < 60; i++) state = tick(state, () => 1)
@@ -112,11 +138,23 @@ test('le réseau répartit le débit au prorata et le contrat sort de pénalité
 
 test('la capacité d’inférence sert les contrats IA et les parts majorent les recettes', () => {
   const state = {
-    ...newGame(), roomReady: true, datacenterReady: true,
-    balance: 10_000_000 * scale, traffic: 500_000 * scale,
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    balance: 10_000_000 * scale,
+    traffic: 500_000 * scale,
     inventory: {
-      pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 3, 'dense-server': 2, 'liquid-cooling': 2,
-      uplink: 1, fiber: 1, 'gpu-cluster': 3, 'cryo-cooling': 1,
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 3,
+      'dense-server': 2,
+      'liquid-cooling': 2,
+      uplink: 1,
+      fiber: 1,
+      'gpu-cluster': 3,
+      'cryo-cooling': 1,
     },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments', 'chatbot', 'generative'],
   }
@@ -145,11 +183,22 @@ test('la capacité d’inférence sert les contrats IA et les parts majorent les
 
 test('les jalons Empire de l’IA et Cloud orbital se déclenchent une seule fois avec prime', () => {
   const base = {
-    ...newGame(), roomReady: true, datacenterReady: true,
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
     balance: 1_000_000 * scale,
     inventory: {
-      pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 3, 'dense-server': 2, 'liquid-cooling': 2,
-      uplink: 1, fiber: 1, 'gpu-cluster': 3, 'cryo-cooling': 2,
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 3,
+      'dense-server': 2,
+      'liquid-cooling': 2,
+      uplink: 1,
+      fiber: 1,
+      'gpu-cluster': 3,
+      'cryo-cooling': 2,
     },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments', 'chatbot', 'generative'],
   }
@@ -223,9 +272,14 @@ test('le prestige redistribue les parts et relance une carrière propre', () => 
   assert.equal(doPrestige(locked), locked)
 
   const rich = {
-    ...newGame(), roomReady: true, datacenterReady: true,
-    balance: 500_000 * scale, traffic: 50_000 * scale,
-    inventory: { pc: 3, rack: 1, fan: 2 }, contracts: ['blog', 'shop'], upgrades: ['cpu'],
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    balance: 500_000 * scale,
+    traffic: 50_000 * scale,
+    inventory: { pc: 3, rack: 1, fan: 2 },
+    contracts: ['blog', 'shop'],
+    upgrades: ['cpu'],
     achievements: ['first-pc'],
     stats: { clicks: 10, earned: 1_000_000_000, seconds: 500, incidents: 0 },
   }
@@ -249,7 +303,13 @@ test('le prestige redistribue les parts et relance une carrière propre', () => 
 test('une carrière repart plus vite grâce aux parts', (t) => {
   const run = (parts) => {
     let state = activate({ ...newGame(), parts }, 'blog')
-    const targets = [['pc', 3], ['fan', 1], ['pc', 7], ['rack', 1], ['fan', 2]]
+    const targets = [
+      ['pc', 3],
+      ['fan', 1],
+      ['pc', 7],
+      ['rack', 1],
+      ['fan', 2],
+    ]
     let stage = 0
     for (let seconds = 1; seconds <= 1_200; seconds++) {
       if (!state.inventory.pc) state = clickRequest(state)
@@ -294,7 +354,7 @@ test('les incidents modifient l’économie, se déclenchent via le RNG et se re
   const canicule = { ...newGame(), inventory: { pc: 4 }, contracts: ['blog', 'shop'] }
   assert.ok(Math.abs(economy(canicule).effective - 20 / 3) < 1e-9)
   const cooled = economy({ ...canicule, incident: { id: 'canicule', left: 10 } })
-  assert.ok(Math.abs(cooled.effective - 8 * 2.6 / 4.8) < 1e-9)
+  assert.ok(Math.abs(cooled.effective - (8 * 2.6) / 4.8) < 1e-9)
   const surge = economy({ ...state, incident: { id: 'surge', left: 10 } })
   assert.ok(Math.abs(surge.electricity - 0.8 * 1.6) < 1e-9)
   const pic = economy({ ...state, incident: { id: 'pic', left: 10 } })
@@ -303,8 +363,19 @@ test('les incidents modifient l’économie, se déclenchent via le RNG et se re
 
 test('la certification Datacenter exige trois fenêtres conformes et verse une seule prime', () => {
   let state = {
-    ...newGame(), roomReady: true,
-    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    ...newGame(),
+    roomReady: true,
+    inventory: {
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 2,
+      'dense-server': 1,
+      'liquid-cooling': 1,
+      uplink: 1,
+      fiber: 1,
+    },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
   }
   assert.equal(economy(state).served, 180)
@@ -322,13 +393,27 @@ test('la certification Datacenter exige trois fenêtres conformes et verse une s
 
 const paths = {
   matériel: {
-    garage: [['pc', 3], ['fan', 1], ['pc', 7], ['rack', 1], ['fan', 2]],
+    garage: [
+      ['pc', 3],
+      ['fan', 1],
+      ['pc', 7],
+      ['rack', 1],
+      ['fan', 2],
+    ],
     backup: ['uplink', 'eco-server', 'rack', 'industrial-cooling'],
     live: ['fiber', 'dense-server', 'liquid-cooling'],
     payments: ['eco-server', 'rack'],
   },
   efficacité: {
-    garage: [['click', 1], ['pc', 3], ['energy', 1], ['cpu', 1], ['fan', 1], ['pc', 6], ['rack', 1]],
+    garage: [
+      ['click', 1],
+      ['pc', 3],
+      ['energy', 1],
+      ['cpu', 1],
+      ['fan', 1],
+      ['pc', 6],
+      ['rack', 1],
+    ],
     backup: ['uplink', 'eco-server', 'industrial-cooling'],
     live: ['uplink', 'dense-server', 'liquid-cooling'],
     payments: ['fiber', 'eco-server'],
@@ -391,7 +476,9 @@ for (const [name, path] of Object.entries(paths)) {
     while (!state.datacenterReady) step()
     assert.ok(extensionSeconds >= 600, 'L’extension doit proposer au moins 10 min de jeu')
     const total = certifiedAt + extensionSeconds
-    t.diagnostic(`Datacenter en ${Math.floor(total / 60)} min ${total % 60} s dont ${Math.floor(extensionSeconds / 60)} min après la salle`)
+    t.diagnostic(
+      `Datacenter en ${Math.floor(total / 60)} min ${total % 60} s dont ${Math.floor(extensionSeconds / 60)} min après la salle`,
+    )
   })
 }
 
@@ -404,7 +491,9 @@ test('partie de zéro à la victoire Orbitale', (t) => {
     state = activate(state, 'shop')
     state = tick(state, () => 1)
   }
-  const until = (predicate) => { while (!predicate(state)) step() }
+  const until = (predicate) => {
+    while (!predicate(state)) step()
+  }
   const buyTo = (id, quantity) => {
     while ((state.inventory[id] ?? 0) < quantity) {
       while (!getOffer(state, id).affordable) step()
@@ -457,7 +546,9 @@ test('partie de zéro à la victoire Orbitale', (t) => {
   until((current) => economy(current).served === 480)
   until((current) => current.victory)
   const minutes = (value) => `${Math.floor(value / 60)} min ${value % 60} s`
-  t.diagnostic(`Salle ${minutes(roomAt)} · Datacenter ${minutes(datacenterAt)} · IA ${minutes(aiAt)} · Victoire ${minutes(seconds)}`)
+  t.diagnostic(
+    `Salle ${minutes(roomAt)} · Datacenter ${minutes(datacenterAt)} · IA ${minutes(aiAt)} · Victoire ${minutes(seconds)}`,
+  )
   assert.equal(state.victory, true)
 })
 
@@ -548,8 +639,20 @@ test('un pic de trafic facture le trafic supplémentaire quand la capacité suit
 
 test('un incident pendant une fenêtre SLA échantillonne quand même et pénalise si le seuil tombe', () => {
   const state = {
-    ...newGame(), roomReady: true, datacenterReady: true,
-    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    inventory: {
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 2,
+      'dense-server': 1,
+      'liquid-cooling': 1,
+      uplink: 1,
+      fiber: 1,
+    },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
   }
   const calm = tick(state, () => 1)
@@ -569,8 +672,14 @@ test('un incident pendant une fenêtre SLA échantillonne quand même et pénali
 
 test('le prestige après victoire remet les ères à zéro mais garde succès, parts et records', () => {
   const crowned = {
-    ...newGame(), roomReady: true, datacenterReady: true, aiReady: true, victory: true,
-    balance: 900_000 * scale, parts: 9, prestiges: 2,
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    aiReady: true,
+    victory: true,
+    balance: 900_000 * scale,
+    parts: 9,
+    prestiges: 2,
     achievements: ['victory', 'parts-10'],
     stats: { clicks: 400, earned: 40_000_000_000, seconds: 20_000, incidents: 11 },
   }
@@ -595,7 +704,8 @@ test('les incidents sont bornés, pesés et porteurs d’au moins un multiplicat
     assert.ok(Number.isSafeInteger(incident.duration) && incident.duration > 0, id)
     assert.ok(incident.weight > 0, id)
     const multipliers = ['capacityMultiplier', 'coolingMultiplier', 'demandMultiplier', 'electricityMultiplier']
-      .map((key) => incident[key]).filter((value) => value !== undefined)
+      .map((key) => incident[key])
+      .filter((value) => value !== undefined)
     assert.ok(multipliers.length > 0, id)
     for (const value of multipliers) assert.ok(value > 0 && value <= 2, id)
   }

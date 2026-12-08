@@ -14,14 +14,24 @@ function memory(raw = null) {
 test('absence de sauvegarde et restauration d’une partie active', () => {
   const storage = memory()
   assert.deepEqual(loadGame(storage), { state: newGame() })
-  const state = { ...newGame(), balance: 35_020, traffic: 12_550_500, inventory: { pc: 6, rack: 1, fan: 2 }, upgrades: ['cpu'], contracts: ['blog', 'shop'], roomReady: true }
+  const state = {
+    ...newGame(),
+    balance: 35_020,
+    traffic: 12_550_500,
+    inventory: { pc: 6, rack: 1, fan: 2 },
+    upgrades: ['cpu'],
+    contracts: ['blog', 'shop'],
+    roomReady: true,
+  }
   assert.equal(saveGame(storage, state), true)
   assert.equal(JSON.parse(storage.getItem(saveKey)).schemaVersion, 3)
   assert.deepEqual(loadGame(storage), { state })
 })
 
 test('une sauvegarde du MVP permet de jouer et de sauvegarder le contenu après certification', () => {
-  const storage = memory('{"schemaVersion":1,"balance":4500000,"traffic":12550500,"inventory":{"pc":7,"rack":1,"fan":2},"upgrades":[],"contracts":["blog","shop"],"roomReady":true}')
+  const storage = memory(
+    '{"schemaVersion":1,"balance":4500000,"traffic":12550500,"inventory":{"pc":7,"rack":1,"fan":2},"upgrades":[],"contracts":["blog","shop"],"roomReady":true}',
+  )
   const loaded = loadGame(storage)
   assert.equal(loaded.issue, undefined)
   assert.equal(loaded.state.roomReady, true)
@@ -35,7 +45,8 @@ test('une sauvegarde du MVP permet de jouer et de sauvegarder le contenu après 
 })
 
 test('une salle vidéo en version 1 conserve sa progression et peut reprendre les mesures Datacenter', () => {
-  const legacy = '{"schemaVersion":1,"balance":16000000,"traffic":12550500,"inventory":{"pc":7,"rack":1,"fan":2,"eco-server":1,"industrial-cooling":1},"upgrades":[],"contracts":["blog","shop","video"],"roomReady":true}'
+  const legacy =
+    '{"schemaVersion":1,"balance":16000000,"traffic":12550500,"inventory":{"pc":7,"rack":1,"fan":2,"eco-server":1,"industrial-cooling":1},"upgrades":[],"contracts":["blog","shop","video"],"roomReady":true}'
   const storage = memory(legacy)
   let { state, issue } = loadGame(storage)
   assert.equal(issue, undefined)
@@ -55,9 +66,17 @@ test('une salle vidéo en version 1 conserve sa progression et peut reprendre le
 
 test('une sauvegarde v2 complète migrée vers v3 reçoit les défauts des ères Horizons', () => {
   const legacy = JSON.stringify({
-    schemaVersion: 2, balance: 4_500_000, traffic: 12_550_500, inventory: { pc: 7, rack: 1, fan: 2 },
-    upgrades: [], contracts: ['blog', 'shop', 'video'], roomReady: true, datacenterReady: false,
-    pausedContracts: [], awardedContracts: [], serviceHistory: {},
+    schemaVersion: 2,
+    balance: 4_500_000,
+    traffic: 12_550_500,
+    inventory: { pc: 7, rack: 1, fan: 2 },
+    upgrades: [],
+    contracts: ['blog', 'shop', 'video'],
+    roomReady: true,
+    datacenterReady: false,
+    pausedContracts: [],
+    awardedContracts: [],
+    serviceHistory: {},
   })
   const storage = memory(legacy)
   const { state, issue } = loadGame(storage)
@@ -77,10 +96,21 @@ test('une sauvegarde v2 complète migrée vers v3 reçoit les défauts des ères
 test('une sauvegarde v3 avec incidents, succès et parts fait l’aller-retour complet', () => {
   const storage = memory()
   const state = {
-    ...newGame(), balance: 9_876_543, traffic: 400_000_000, inventory: { pc: 4, 'gpu-cluster': 3, 'cryo-cooling': 1 },
-    upgrades: ['overclock'], contracts: ['blog', 'chatbot', 'generative'], roomReady: true, datacenterReady: true, aiReady: true,
-    parts: 7, prestiges: 2, achievements: ['first-pc', 'ai', 'parts-10'], lastSeen: 1_760_000_000_000,
-    incident: { id: 'canicule', left: 12 }, incidentCooldown: 0,
+    ...newGame(),
+    balance: 9_876_543,
+    traffic: 400_000_000,
+    inventory: { pc: 4, 'gpu-cluster': 3, 'cryo-cooling': 1 },
+    upgrades: ['overclock'],
+    contracts: ['blog', 'chatbot', 'generative'],
+    roomReady: true,
+    datacenterReady: true,
+    aiReady: true,
+    parts: 7,
+    prestiges: 2,
+    achievements: ['first-pc', 'ai', 'parts-10'],
+    lastSeen: 1_760_000_000_000,
+    incident: { id: 'canicule', left: 12 },
+    incidentCooldown: 0,
     stats: { clicks: 321, earned: 2_500_000, seconds: 9_000, incidents: 4 },
   }
   assert.equal(saveGame(storage, state), true)
@@ -88,7 +118,14 @@ test('une sauvegarde v3 avec incidents, succès et parts fait l’aller-retour c
 })
 
 test('les champs Horizons invalides ouvrent une session temporaire', () => {
-  const base = { ...newGame(), schemaVersion: 3, datacenterReady: false, pausedContracts: [], awardedContracts: [], serviceHistory: {} }
+  const base = {
+    ...newGame(),
+    schemaVersion: 3,
+    datacenterReady: false,
+    pausedContracts: [],
+    awardedContracts: [],
+    serviceHistory: {},
+  }
   for (const raw of [
     JSON.stringify({ ...base, incident: { id: 'orage', left: 5 } }),
     JSON.stringify({ ...base, incident: { id: 'panne', left: 0 } }),
@@ -107,13 +144,17 @@ test('les champs Horizons invalides ouvrent une session temporaire', () => {
 
 test('sauvegarde illisible ou future conservée intacte', () => {
   const pro = { ...newGame(), schemaVersion: 2, contracts: ['blog', 'shop', 'video', 'backup'] }
-  for (const raw of ['{', '{"schemaVersion":3}', '{"schemaVersion":1,"balance":-1}',
+  for (const raw of [
+    '{',
+    '{"schemaVersion":3}',
+    '{"schemaVersion":1,"balance":-1}',
     JSON.stringify({ ...newGame(), schemaVersion: 1, contracts: ['blog', 'blog'] }),
     JSON.stringify({ ...newGame(), schemaVersion: 1, inventory: { prototype: 5 } }),
     JSON.stringify({ ...pro, serviceHistory: { backup: Array(61).fill(10_000) } }),
     JSON.stringify({ ...pro, serviceHistory: { backup: [10_001] } }),
     JSON.stringify({ ...pro, pausedContracts: ['video'] }),
-    JSON.stringify({ ...pro, awardedContracts: ['live'] })]) {
+    JSON.stringify({ ...pro, awardedContracts: ['live'] }),
+  ]) {
     const storage = memory(raw)
     const { state, issue } = loadGame(storage)
     assert.deepEqual(state, newGame())
@@ -123,7 +164,9 @@ test('sauvegarde illisible ou future conservée intacte', () => {
 })
 
 test('le jeu survit à un stockage inaccessible', () => {
-  const unavailable = () => { throw new Error('storage unavailable') }
+  const unavailable = () => {
+    throw new Error('storage unavailable')
+  }
   const storage = { getItem: unavailable, setItem: unavailable }
   assert.deepEqual(loadGame(storage), { state: newGame(), issue: 'Stockage local inaccessible' })
   assert.equal(saveGame(storage, newGame()), false)

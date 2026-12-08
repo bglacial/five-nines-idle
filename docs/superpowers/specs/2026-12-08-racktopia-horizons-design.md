@@ -36,12 +36,12 @@ Racktopia s'arrête aujourd'hui à la certification Datacenter (~45 min de parti
 
 ### Ères et jalons
 
-| Ère | Jalon | Débloqué par | Contenu |
-| --- | --- | --- | --- |
-| Garage → Salle serveur | `roomReady` | existant | inchangé |
-| Datacenter | `datacenterReady` | existant | inchangé |
-| Empire de l'IA | `aiReady` | `datacenterReady` | 2 grappes GPU, contrats d'inférence signés et servis, profit positif |
-| Cloud orbital | `victory` | `aiReady` | contrat « Réseau interplanétaire » signé, servi intégralement, profit positif |
+| Ère                    | Jalon             | Débloqué par      | Contenu                                                                       |
+| ---------------------- | ----------------- | ----------------- | ----------------------------------------------------------------------------- |
+| Garage → Salle serveur | `roomReady`       | existant          | inchangé                                                                      |
+| Datacenter             | `datacenterReady` | existant          | inchangé                                                                      |
+| Empire de l'IA         | `aiReady`         | `datacenterReady` | 2 grappes GPU, contrats d'inférence signés et servis, profit positif          |
+| Cloud orbital          | `victory`         | `aiReady`         | contrat « Réseau interplanétaire » signé, servi intégralement, profit positif |
 
 Après `victory`, la partie continue en « mode infini » (les contrats restent rentables) et le prestige devient disponible.
 

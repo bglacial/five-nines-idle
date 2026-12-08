@@ -29,15 +29,31 @@ export type GameState = Readonly<{
 
 export function newGame(): GameState {
   return {
-    balance: 0, traffic: 0, inventory: {}, upgrades: [], contracts: [], roomReady: false,
-    pausedContracts: [], awardedContracts: [], serviceHistory: {}, datacenterReady: false,
-    aiReady: false, victory: false, parts: 0, prestiges: 0, incident: null, incidentCooldown: 0,
-    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 }, achievements: [], lastSeen: null,
+    balance: 0,
+    traffic: 0,
+    inventory: {},
+    upgrades: [],
+    contracts: [],
+    roomReady: false,
+    pausedContracts: [],
+    awardedContracts: [],
+    serviceHistory: {},
+    datacenterReady: false,
+    aiReady: false,
+    victory: false,
+    parts: 0,
+    prestiges: 0,
+    incident: null,
+    incidentCooldown: 0,
+    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 },
+    achievements: [],
+    lastSeen: null,
   }
 }
 
 export function checkAchievements(state: GameState, stats = economy(state)): string[] {
-  return achievements.filter((achievement) => !state.achievements.includes(achievement.id) && achievement.check(state, stats))
+  return achievements
+    .filter((achievement) => !state.achievements.includes(achievement.id) && achievement.check(state, stats))
     .map(({ id }) => id)
 }
 
@@ -68,7 +84,7 @@ export function getOffer(state: GameState, id: string) {
   const purchase = machine ?? upgrade
   if (!purchase) return undefined
 
-  const owned = machine ? state.inventory[id] ?? 0 : Number(state.upgrades.includes(id))
+  const owned = machine ? (state.inventory[id] ?? 0) : Number(state.upgrades.includes(id))
   const price = machine ? Math.ceil(machine.price * machine.growth ** owned) : purchase.price
   const requirement = missingRequirement(state, purchase.requirements)
   const sold = Boolean(upgrade && owned)
@@ -137,17 +153,21 @@ export function economy(state: GameState, sampleService = false) {
   const services = active.map((id) => {
     const contract = contracts[id]!
     const inference = contract.inference ?? 0
-    const delivered = inference > 0
-      ? inference * (baseInference > 0 ? inferenceServed / baseInference : 0)
-      : (contract.demand ?? 0) * (baseDemand > 0 ? served / baseDemand : 0)
-    const revenue = Math.round(delivered * (contract.rate ?? tuning.creditsPerRequest) * revenueMultiplier * 10_000) / 10_000
+    const delivered =
+      inference > 0
+        ? inference * (baseInference > 0 ? inferenceServed / baseInference : 0)
+        : (contract.demand ?? 0) * (baseDemand > 0 ? served / baseDemand : 0)
+    const revenue =
+      Math.round(delivered * (contract.rate ?? tuning.creditsPerRequest) * revenueMultiplier * 10_000) / 10_000
     const contractSample = inference > 0 ? Math.floor(shareInference * serviceScale) : sample
     let history = state.serviceHistory[id] ?? []
     if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), contractSample]
-    const quality = history.length ? Math.floor(history.reduce((total, rate) => total + rate, 0) / history.length) : contractSample
+    const quality = history.length
+      ? Math.floor(history.reduce((total, rate) => total + rate, 0) / history.length)
+      : contractSample
     const penalty = contract.sla && quality < contract.sla.target * 100 ? contract.sla.penalty : 0
     const qualified = history.length === tuning.serviceWindow && penalty === 0
-    const bonus = qualified && !state.awardedContracts.includes(id) ? contract.sla?.bonus ?? 0 : 0
+    const bonus = qualified && !state.awardedContracts.includes(id) ? (contract.sla?.bonus ?? 0) : 0
     return { id, delivered, revenue, history, quality, penalty, qualified, bonus }
   })
   const revenue = services.reduce((total, service) => total + service.revenue, 0)
@@ -156,8 +176,23 @@ export function economy(state: GameState, sampleService = false) {
   const profit = Math.round((revenue - electricity - penalties) * scale) / scale
 
   return {
-    capacity, inferenceCapacity, cooling, heat, manual, demand, inferenceDemand, effective, bandwidth, limit, served,
-    inferenceServed, electricity, profit, penalties, services, revenueMultiplier,
+    capacity,
+    inferenceCapacity,
+    cooling,
+    heat,
+    manual,
+    demand,
+    inferenceDemand,
+    effective,
+    bandwidth,
+    limit,
+    served,
+    inferenceServed,
+    electricity,
+    profit,
+    penalties,
+    services,
+    revenueMultiplier,
   }
 }
 
@@ -172,7 +207,9 @@ export function signedShare(stats: ReturnType<typeof economy>, contract: { deman
 }
 
 export function certifiedServices(stats: ReturnType<typeof economy>) {
-  return tuning.datacenterContracts.filter((id) => stats.services.some((service) => service.id === id && service.qualified)).length
+  return tuning.datacenterContracts.filter((id) =>
+    stats.services.some((service) => service.id === id && service.qualified),
+  ).length
 }
 
 export function aiConditions(state: GameState, stats = economy(state)) {
@@ -202,9 +239,7 @@ export function roomConditions(state: GameState, stats = economy(state)) {
 }
 
 function checkRoom(state: GameState) {
-  return !state.roomReady && Object.values(roomConditions(state)).every(Boolean)
-    ? { ...state, roomReady: true }
-    : state
+  return !state.roomReady && Object.values(roomConditions(state)).every(Boolean) ? { ...state, roomReady: true } : state
 }
 
 function add(base: number, delta: number) {
@@ -225,9 +260,11 @@ export function buy(state: GameState, id: string): GameState {
   if (!offer || offer.sold || offer.requirement || !offer.affordable) return state
 
   const balance = state.balance - offer.price * scale
-  const next = checkRoom(Object.hasOwn(equipment, id)
-    ? { ...state, balance, inventory: { ...state.inventory, [id]: offer.owned + 1 } }
-    : { ...state, balance, upgrades: [...state.upgrades, id] })
+  const next = checkRoom(
+    Object.hasOwn(equipment, id)
+      ? { ...state, balance, inventory: { ...state.inventory, [id]: offer.owned + 1 } }
+      : { ...state, balance, upgrades: [...state.upgrades, id] },
+  )
   return grantAchievements(next)
 }
 
@@ -253,7 +290,8 @@ export function catchUp(state: GameState, seconds: number): { state: GameState; 
   }
   const earned = Math.round(profit * tuning.offlineEfficiency)
   next = {
-    ...next, traffic: add(next.traffic, served),
+    ...next,
+    traffic: add(next.traffic, served),
     stats: { ...next.stats, earned: next.stats.earned + Math.round(profit * tuning.offlineEfficiency * scale) },
   }
   return { state: grantAchievements(next), earned, seconds: capped }
@@ -294,7 +332,11 @@ export function toggleService(state: GameState, id: string): GameState {
 function advanceIncident(state: GameState, rng: () => number, demand: number, inferenceDemand: number) {
   if (state.incident) {
     return state.incident.left > 1
-      ? { incident: { ...state.incident, left: state.incident.left - 1 }, incidentCooldown: state.incidentCooldown, incidents: state.stats.incidents }
+      ? {
+          incident: { ...state.incident, left: state.incident.left - 1 },
+          incidentCooldown: state.incidentCooldown,
+          incidents: state.stats.incidents,
+        }
       : { incident: null, incidentCooldown: tuning.incidentCooldown, incidents: state.stats.incidents }
   }
   if (state.incidentCooldown > 0) {
@@ -307,7 +349,8 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
   let roll = rng() * pool.reduce((total, [, incident]) => total + incident.weight, 0)
   for (const [id, incident] of pool) {
     roll -= incident.weight
-    if (roll < 0) return { incident: { id, left: incident.duration }, incidentCooldown: 0, incidents: state.stats.incidents + 1 }
+    if (roll < 0)
+      return { incident: { id, left: incident.duration }, incidentCooldown: 0, incidents: state.stats.incidents + 1 }
   }
   return { incident: null, incidentCooldown: 0, incidents: state.stats.incidents }
 }
@@ -315,28 +358,41 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
 export function tick(state: GameState, rng: () => number = Math.random): GameState {
   const stats = economy(state, true)
   const flow = advanceIncident(state, rng, stats.demand, stats.inferenceDemand)
-  const serviceHistory = Object.fromEntries(stats.services.filter(({ history }) => history.length > 0)
-    .map(({ id, history }) => [id, history]))
-  const certify = !state.datacenterReady && state.roomReady && stats.served === stats.demand
-    && stats.profit > 0 && certifiedServices(stats) === tuning.datacenterContracts.length
-  const aiNow = state.datacenterReady && !state.aiReady
-    && Object.values(aiConditions(state, stats)).every(Boolean)
-  const victoryNow = (state.aiReady || aiNow) && !state.victory
-    && Object.values(victoryConditions(state, stats)).every(Boolean)
+  const serviceHistory = Object.fromEntries(
+    stats.services.filter(({ history }) => history.length > 0).map(({ id, history }) => [id, history]),
+  )
+  const certify =
+    !state.datacenterReady &&
+    state.roomReady &&
+    stats.served === stats.demand &&
+    stats.profit > 0 &&
+    certifiedServices(stats) === tuning.datacenterContracts.length
+  const aiNow = state.datacenterReady && !state.aiReady && Object.values(aiConditions(state, stats)).every(Boolean)
+  const victoryNow =
+    (state.aiReady || aiNow) && !state.victory && Object.values(victoryConditions(state, stats)).every(Boolean)
   const rewards = stats.services.filter(({ bonus }) => bonus > 0)
-  const bonus = rewards.reduce((total, service) => total + service.bonus,
-    (certify ? tuning.datacenterReward : 0) + (aiNow ? tuning.aiReward : 0) + (victoryNow ? tuning.victoryReward : 0))
+  const bonus = rewards.reduce(
+    (total, service) => total + service.bonus,
+    (certify ? tuning.datacenterReward : 0) + (aiNow ? tuning.aiReward : 0) + (victoryNow ? tuning.victoryReward : 0),
+  )
   const balance = add(state.balance, stats.profit + bonus)
   const traffic = add(state.traffic, stats.served)
   const next: GameState = {
-    ...state, balance, traffic, serviceHistory,
+    ...state,
+    balance,
+    traffic,
+    serviceHistory,
     datacenterReady: state.datacenterReady || certify,
     aiReady: state.aiReady || aiNow,
     victory: state.victory || victoryNow,
-    awardedContracts: rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
-    incident: flow.incident, incidentCooldown: flow.incidentCooldown,
+    awardedContracts:
+      rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
+    incident: flow.incident,
+    incidentCooldown: flow.incidentCooldown,
     stats: {
-      ...state.stats, seconds: state.stats.seconds + 1, incidents: flow.incidents,
+      ...state.stats,
+      seconds: state.stats.seconds + 1,
+      incidents: flow.incidents,
       earned: state.stats.earned + Math.round(Math.max(0, stats.profit) * scale) + bonus,
     },
   }

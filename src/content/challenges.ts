@@ -21,14 +21,14 @@ export const challenges: readonly Challenge[] = [
     briefing: 'Centre le garage sur la manivelle : encaisse 100 CR rien qu’au clic.',
     timeLimit: 180,
     start: () => at({}),
-    succeeded: (state) => state.balance >= 100 * 1_000,
+    succeeded: (state) => state.balance >= 100 * scale,
   },
   {
     id: 'la-grappe',
     name: 'La grappe',
     briefing: '300 CR et deux contrats en poche : stabilise douze requêtes servies par seconde.',
     timeLimit: 480,
-    start: () => at({ balance: 300 * 1_000, contracts: ['blog', 'shop'] }),
+    start: () => at({ balance: 300 * scale, contracts: ['blog', 'shop'] }),
     succeeded: (_state, stats) => stats.served >= 12,
   },
   {
@@ -36,10 +36,13 @@ export const challenges: readonly Challenge[] = [
     name: 'Surchauffe',
     briefing: 'Une installation qui cuit : refroidis jusqu’à servir toute ta capacité, 36 req/s.',
     timeLimit: 360,
-    start: () => at({
-      balance: 2_000 * 1_000, roomReady: true, inventory: { pc: 6, rack: 2 },
-      contracts: ['blog', 'shop', 'video'],
-    }),
+    start: () =>
+      at({
+        balance: 2_000 * scale,
+        roomReady: true,
+        inventory: { pc: 6, rack: 2 },
+        contracts: ['blog', 'shop', 'video'],
+      }),
     succeeded: (_state, stats) => stats.served >= 36,
   },
   {
@@ -47,25 +50,38 @@ export const challenges: readonly Challenge[] = [
     name: 'Le grand soir',
     briefing: 'La salle tourne déjà : encaisse 10 000 CR de plus avant la cloche.',
     timeLimit: 720,
-    start: () => at({
-      balance: 2_000 * 1_000, roomReady: true, inventory: { pc: 7, rack: 1, fan: 2 },
-      contracts: ['blog', 'shop', 'video'],
-    }),
-    succeeded: (state) => state.balance >= 12_000 * 1_000,
+    start: () =>
+      at({
+        balance: 2_000 * scale,
+        roomReady: true,
+        inventory: { pc: 7, rack: 1, fan: 2 },
+        contracts: ['blog', 'shop', 'video'],
+      }),
+    succeeded: (state) => state.balance >= 12_000 * scale,
   },
   {
     id: 'marathon-sla',
     name: 'Marathon SLA',
     briefing: 'Cent quatre-vingts requêtes par seconde et trois engagements pro : tiens la fenêtre pleine.',
     timeLimit: 300,
-    start: () => at({
-      balance: 500_000 * 1_000, roomReady: true, datacenterReady: true,
-      inventory: {
-        pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2,
-        'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1,
-      },
-      contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
-    }),
+    start: () =>
+      at({
+        balance: 500_000 * scale,
+        roomReady: true,
+        datacenterReady: true,
+        inventory: {
+          pc: 7,
+          rack: 3,
+          fan: 2,
+          'eco-server': 3,
+          'industrial-cooling': 2,
+          'dense-server': 1,
+          'liquid-cooling': 1,
+          uplink: 1,
+          fiber: 1,
+        },
+        contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
+      }),
     succeeded: (state) => tuning.datacenterContracts.every((id) => state.awardedContracts.includes(id)),
   },
 ]

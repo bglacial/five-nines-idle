@@ -125,7 +125,15 @@ export function createDialogs(handlers: {
       stat('Carrières en bourse', format(state.prestiges))
       stat('Parts détenues', format(state.parts))
       stat('Succès', `${state.achievements.length} / ${achievements.length}`)
-      const era = state.victory ? 'Cloud orbital' : state.aiReady ? 'Empire de l’IA' : state.datacenterReady ? 'Datacenter' : state.roomReady ? 'Salle serveur' : 'Garage'
+      const era = state.victory
+        ? 'Cloud orbital'
+        : state.aiReady
+          ? 'Empire de l’IA'
+          : state.datacenterReady
+            ? 'Datacenter'
+            : state.roomReady
+              ? 'Salle serveur'
+              : 'Garage'
       stat('Ère atteinte', era)
       for (const def of challenges) {
         const best = records[def.id]
@@ -135,9 +143,10 @@ export function createDialogs(handlers: {
     },
     showPrestige(state: GameState) {
       const gain = prestigeGain(state)
-      prestigeGainNote.textContent = gain > 0
-        ? `L’introduction rapporte ${gain} part${gain === 1 ? '' : 's'} : +${format(gain * 5)} % de recettes sur tous les contrats.`
-        : 'Il faut gagner davantage pour mériter de nouvelles parts.'
+      prestigeGainNote.textContent =
+        gain > 0
+          ? `L’introduction rapporte ${gain} part${gain === 1 ? '' : 's'} : +${format(gain * 5)} % de recettes sur tous les contrats.`
+          : 'Il faut gagner davantage pour mériter de nouvelles parts.'
       keepList.replaceChildren(
         row('Succès et records de défis', 'Aucune perte de progression longue.', 'Conservé'),
         row('Parts et statistiques cumulées', 'Elles alimentent le prochain calcul de parts.', 'Conservé'),

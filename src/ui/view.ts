@@ -1,6 +1,16 @@
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
-import { aiConditions, certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale, signedShare } from '../game/game.ts'
+import {
+  aiConditions,
+  certifiedServices,
+  economy,
+  getOffer,
+  missingRequirement,
+  roomConditions,
+  scale,
+  serviceScale,
+  signedShare,
+} from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
 
 const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
@@ -13,12 +23,33 @@ export function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return match as T
 }
 
-const fields = Object.fromEntries([
-  'room-step', 'room-title', 'objective', 'progress-label', 'progress-value', 'room-state-text',
-  'capacity', 'served', 'demand', 'profit', 'balance', 'click-gain', 'diagnostic', 'thermal-status-text',
-  'heat-reading', 'electricity', 'save-label', 'save-note', 'announcement', 'bandwidth', 'milestone-text',
-  'incident-text', 'inference-reading-text',
-].map((id) => [id, element(id)]))
+const fields = Object.fromEntries(
+  [
+    'room-step',
+    'room-title',
+    'objective',
+    'progress-label',
+    'progress-value',
+    'room-state-text',
+    'capacity',
+    'served',
+    'demand',
+    'profit',
+    'balance',
+    'click-gain',
+    'diagnostic',
+    'thermal-status-text',
+    'heat-reading',
+    'electricity',
+    'save-label',
+    'save-note',
+    'announcement',
+    'bandwidth',
+    'milestone-text',
+    'incident-text',
+    'inference-reading-text',
+  ].map((id) => [id, element(id)]),
+)
 
 function set(id: string, text: string) {
   const field = fields[id]
@@ -77,16 +108,27 @@ function row(name: string, id: string, effect: string, icon: string, action: (po
 
     const pointer = event.detail > 0
     if (action(pointer) && pointer && flash.getAnimations().length === 0) {
-      flash.animate([
-        { opacity: 1, transform: reducedMotion.matches ? 'none' : 'scale(.95)' },
-        { opacity: 0, transform: reducedMotion.matches ? 'none' : 'scale(1.2)' },
-      ], { ...roomAnimation, duration: 200 })
+      flash.animate(
+        [
+          { opacity: 1, transform: reducedMotion.matches ? 'none' : 'scale(.95)' },
+          { opacity: 0, transform: reducedMotion.matches ? 'none' : 'scale(1.2)' },
+        ],
+        { ...roomAnimation, duration: 200 },
+      )
     }
   })
 
   return {
     item,
-    update(value: string, label: string, reason: string, enabled: boolean, active: boolean, owned = 0, warning = false) {
+    update(
+      value: string,
+      label: string,
+      reason: string,
+      enabled: boolean,
+      active: boolean,
+      owned = 0,
+      warning = false,
+    ) {
       const titleText = owned > 0 ? `${name} ×${format(owned)}` : name
       if (title.textContent !== titleText) title.textContent = titleText
       if (price.textContent !== value) price.textContent = value
@@ -122,7 +164,12 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const roomAnimation = { duration: 260, easing: getComputedStyle(scene).getPropertyValue('--ease-out').trim() }
 
 const eraTitles = ['Le garage', 'La salle serveur', 'Le datacenter', 'L’Empire de l’IA', 'Le cloud orbital'] as const
-const milestoneTitles = ['Salle serveur opérationnelle', 'Datacenter certifié', 'Empire de l’IA certifié', 'Cloud orbital opérationnel'] as const
+const milestoneTitles = [
+  'Salle serveur opérationnelle',
+  'Datacenter certifié',
+  'Empire de l’IA certifié',
+  'Cloud orbital opérationnel',
+] as const
 
 const stations = [
   { id: 'pc', label: 'PC', icon: 'pc', visible: 3, era: 0 },
@@ -157,28 +204,40 @@ function renderDatacenterObjective(state: GameState, stats: ReturnType<typeof ec
     const id = toResume ?? next!
     const contract = contracts[id]!
     const signedDemand = state.contracts.reduce((total, signed) => total + (contracts[signed]!.demand ?? 0), 0)
-    const target = signedDemand + (toResume ? 0 : contract.demand ?? 0)
-    set('objective', stats.limit < target
-      ? `Prépare ${format(target)} req/s avant de ${toResume ? 'reprendre' : 'signer'} ${contract.name}.`
-      : `${toResume ? 'Reprends' : 'Signe'} ${contract.name}. Ton installation peut absorber son trafic.`)
+    const target = signedDemand + (toResume ? 0 : (contract.demand ?? 0))
+    set(
+      'objective',
+      stats.limit < target
+        ? `Prépare ${format(target)} req/s avant de ${toResume ? 'reprendre' : 'signer'} ${contract.name}.`
+        : `${toResume ? 'Reprends' : 'Signe'} ${contract.name}. Ton installation peut absorber son trafic.`,
+    )
     progressTo('Débit disponible', stats.limit, target, ' req/s')
   } else {
-    set('objective', `Sers toute la demande avec un profit positif et respecte les trois engagements sur ${tuning.serviceWindow} s.`)
+    set(
+      'objective',
+      `Sers toute la demande avec un profit positif et respecte les trois engagements sur ${tuning.serviceWindow} s.`,
+    )
     progressTo('Contrats conformes', certifiedServices(stats), tuning.datacenterContracts.length)
   }
 }
 
 function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
   if (state.victory) {
-    set('objective', 'Cloud orbital opérationnel. Continue l’optimisation ou relance une carrière en bourse depuis le pied de page.')
+    set(
+      'objective',
+      'Cloud orbital opérationnel. Continue l’optimisation ou relance une carrière en bourse depuis le pied de page.',
+    )
     progressTo('Débit servi', stats.served, stats.demand, ' req/s')
     return
   }
   if (state.aiReady) {
     const rule = missingRequirement(state, contracts.deepspace?.requirements)
-    set('objective', rule
-      ? 'Prépare les 480 req/s : capacité, liaison laser et refroidissement.'
-      : 'Signe Réseau interplanétaire et sers toute la demande.')
+    set(
+      'objective',
+      rule
+        ? 'Prépare les 480 req/s : capacité, liaison laser et refroidissement.'
+        : 'Signe Réseau interplanétaire et sers toute la demande.',
+    )
     progressTo('Débit servi', stats.served, stats.demand, ' req/s')
     return
   }
@@ -188,7 +247,8 @@ function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
     let objective = `Installe ${tuning.aiQuantity} ${equipment[tuning.aiEquipment]!.name}s.`
     if (conditions.clusters) objective = `Signe ${tuning.aiContracts.map((id) => contracts[id]!.name).join(' et ')}.`
     if (conditions.clusters && conditions.contracts) objective = 'Sers toute la demande d’inférence.'
-    if (conditions.clusters && conditions.contracts && conditions.served) objective = 'Garde un profit positif pour valider l’ère.'
+    if (conditions.clusters && conditions.contracts && conditions.served)
+      objective = 'Garde un profit positif pour valider l’ère.'
     set('objective', objective)
     progressTo('Conditions de l’ère IA', ready, 4)
     return
@@ -215,12 +275,20 @@ function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
     progressTo('Contrats actifs', state.contracts.length, 2)
   } else if (!state.contracts.includes('shop')) {
     const rule = missingRequirement(state, contracts.shop?.requirements)
-    set('objective', rule ? 'Sers le trafic du blog pour débloquer la boutique en ligne.' : 'Active la boutique en ligne pour augmenter la demande.')
+    set(
+      'objective',
+      rule
+        ? 'Sers le trafic du blog pour débloquer la boutique en ligne.'
+        : 'Active la boutique en ligne pour augmenter la demande.',
+    )
     if (rule && 'traffic' in rule) progressTo('Requêtes servies', Math.floor(state.traffic / scale), rule.traffic)
     else progressTo('Contrats actifs', state.contracts.length, 2)
   } else if (!room.rack) {
     const rule = getOffer(state, 'rack')?.requirement
-    set('objective', rule ? 'Développe ton trafic pour débloquer ton premier rack.' : 'Installe un rack pour transformer le garage.')
+    set(
+      'objective',
+      rule ? 'Développe ton trafic pour débloquer ton premier rack.' : 'Installe un rack pour transformer le garage.',
+    )
     if (rule && 'traffic' in rule) progressTo('Requêtes servies', Math.floor(state.traffic / scale), rule.traffic)
     else progressTo('Premier rack', Math.floor(state.balance / scale), getOffer(state, 'rack')!.price, ' CR')
   } else {
@@ -233,23 +301,36 @@ function renderDiagnostic(state: GameState, stats: ReturnType<typeof economy>) {
   const messages = []
   const incident = state.incident ? incidents[state.incident.id] : undefined
   if (incident) messages.push(`${incident.name} : ${incident.message}`)
-  if (stats.inferenceDemand > stats.inferenceServed) messages.push('Capacité d’inférence insuffisante. Ajoute une grappe GPU.')
+  if (stats.inferenceDemand > stats.inferenceServed)
+    messages.push('Capacité d’inférence insuffisante. Ajoute une grappe GPU.')
   if (stats.capacity === 0) messages.push('Installe un PC pour automatiser le traitement.')
   if (stats.demand === 0 && stats.capacity > 0) messages.push('Active un contrat pour générer de la demande.')
   if (stats.heat > stats.cooling) {
-    messages.push(stats.demand > stats.effective && stats.effective <= stats.bandwidth
-      ? 'Refroidissement insuffisant. Ajoute de la ventilation.'
-      : 'La chaleur réduit la capacité disponible.')
+    messages.push(
+      stats.demand > stats.effective && stats.effective <= stats.bandwidth
+        ? 'Refroidissement insuffisant. Ajoute de la ventilation.'
+        : 'La chaleur réduit la capacité disponible.',
+    )
   }
-  if (stats.demand > 0 && stats.demand < stats.limit) messages.push('Demande insuffisante. Ta capacité dépasse le trafic actif.')
+  if (stats.demand > 0 && stats.demand < stats.limit)
+    messages.push('Demande insuffisante. Ta capacité dépasse le trafic actif.')
   if (stats.demand > stats.bandwidth && stats.bandwidth <= stats.effective) {
     messages.push('Réseau saturé. Ajoute une liaison pour augmenter le débit.')
   }
-  if (stats.demand > stats.effective && stats.effective <= stats.bandwidth && stats.capacity > 0 && stats.heat <= stats.cooling) {
+  if (
+    stats.demand > stats.effective &&
+    stats.effective <= stats.bandwidth &&
+    stats.capacity > 0 &&
+    stats.heat <= stats.cooling
+  ) {
     messages.push('Capacité insuffisante. Ajoute du matériel ou améliore le CPU.')
   }
-  if (stats.penalties > 0) messages.push(`Pénalités de service : ${credits(stats.penalties)}/s. Suspends un contrat pro pour réduire la charge.`)
-  if (stats.profit < 0 && stats.penalties === 0) messages.push('L’électricité coûte plus que les requêtes ne rapportent.')
+  if (stats.penalties > 0)
+    messages.push(
+      `Pénalités de service : ${credits(stats.penalties)}/s. Suspends un contrat pro pour réduire la charge.`,
+    )
+  if (stats.profit < 0 && stats.penalties === 0)
+    messages.push('L’électricité coûte plus que les requêtes ne rapportent.')
   set('diagnostic', messages.join(' ') || 'Toute la demande est servie. Ton installation est bien dimensionnée.')
   const hot = stats.heat > stats.cooling
   set('thermal-status-text', hot ? 'Surchauffe' : 'Stable')
@@ -272,9 +353,17 @@ type OfferAction = (id: string, pointer: boolean) => boolean
 export function createView(onBuy: OfferAction, onContract: OfferAction) {
   const purchases = [
     ...Object.entries(equipment).map(([id, item]) => ({
-      id, ...item, effectText: equipmentEffect(item), section: item.bandwidth ? 'network' : 'equipment',
+      id,
+      ...item,
+      effectText: equipmentEffect(item),
+      section: item.bandwidth ? 'network' : 'equipment',
     })),
-    ...Object.entries(upgrades).map(([id, item]) => ({ id, ...item, effectText: upgradeEffect(item), section: 'upgrades' })),
+    ...Object.entries(upgrades).map(([id, item]) => ({
+      id,
+      ...item,
+      effectText: upgradeEffect(item),
+      section: 'upgrades',
+    })),
   ].map(({ id, name, icon, effectText, section, requirements }) => {
     const offer = row(name, id, effectText, icon, (pointer) => onBuy(id, pointer))
     element(section).append(offer.item)
@@ -341,11 +430,22 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
       inferenceMeter.max = Math.max(stats.inferenceDemand, 1)
       inferenceMeter.value = stats.inferenceServed
       inferenceMeter.classList.toggle('is-warning', stats.inferenceServed < stats.inferenceDemand)
-      set('milestone-text', state.victory ? milestoneTitles[3]! : state.aiReady ? milestoneTitles[2]!
-        : state.datacenterReady ? milestoneTitles[1]! : milestoneTitles[0]!)
+      set(
+        'milestone-text',
+        state.victory
+          ? milestoneTitles[3]!
+          : state.aiReady
+            ? milestoneTitles[2]!
+            : state.datacenterReady
+              ? milestoneTitles[1]!
+              : milestoneTitles[0]!,
+      )
       set('balance', format(Math.floor(state.balance / scale)))
       set('click-gain', `+${credits(stats.manual)}`)
-      element('click-gain').setAttribute('aria-label', `${format(stats.manual)} crédit${stats.manual === 1 ? '' : 's'} par clic`)
+      element('click-gain').setAttribute(
+        'aria-label',
+        `${format(stats.manual)} crédit${stats.manual === 1 ? '' : 's'} par clic`,
+      )
       set('capacity', format(stats.effective))
       set('served', format(stats.served))
       set('demand', format(stats.demand))
@@ -357,32 +457,57 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
         item.hidden = Boolean(datacenterOffer && !state.roomReady)
         const offer = getOffer(state, id)!
         const gap = Math.ceil((offer.price * scale - state.balance) / scale)
-        const reason = offer.sold ? '' : offer.requirement ? requirementLabel(offer.requirement)
-          : !offer.affordable ? `Il manque ${credits(gap)}` : ''
+        const reason = offer.sold
+          ? ''
+          : offer.requirement
+            ? requirementLabel(offer.requirement)
+            : !offer.affordable
+              ? `Il manque ${credits(gap)}`
+              : ''
         const value = offer.sold ? 'Acheté' : credits(offer.price)
-        update(value, offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
-          reason, !offer.sold && reason === '', offer.sold, offer.sold ? 0 : offer.owned)
+        update(
+          value,
+          offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
+          reason,
+          !offer.sold && reason === '',
+          offer.sold,
+          offer.sold ? 0 : offer.owned,
+        )
       }
       for (const { id, name, demand, sla, requirements, update, def } of clients) {
         const signed = state.contracts.includes(id)
         const requirement = missingRequirement(state, requirements)
         if (!sla || (!signed && requirement)) {
-          update(signed ? 'Actif' : requirement ? 'Verrouillé' : 'Activer',
+          update(
+            signed ? 'Actif' : requirement ? 'Verrouillé' : 'Activer',
             signed ? `${name} actif` : `Activer le contrat ${name}`,
-            requirement && !signed ? requirementLabel(requirement) : '', !signed && !requirement, signed)
+            requirement && !signed ? requirementLabel(requirement) : '',
+            !signed && !requirement,
+            signed,
+          )
         } else {
           const service = stats.services.find((contract) => contract.id === id)
           if (service) {
             const charge = service.penalty ? ` · pénalité −${credits(service.penalty)}/s` : ''
             const measure = `${format(service.delivered)} / ${format(demand)} req/s · ${credits(service.revenue)}/s de recettes`
-            const quality = service.history.length ? `${format(service.quality * 100 / serviceScale)} % sur ${service.history.length} s` : 'Mesure en cours'
+            const quality = service.history.length
+              ? `${format((service.quality * 100) / serviceScale)} % sur ${service.history.length} s`
+              : 'Mesure en cours'
             const bonus = state.awardedContracts.includes(id) ? ' · Prime encaissée' : ''
-            update('Suspendre', `Suspendre ${name}`, `${measure} · ${quality}${charge}${bonus}`, true, true, 0, service.penalty > 0)
+            update(
+              'Suspendre',
+              `Suspendre ${name}`,
+              `${measure} · ${quality}${charge}${bonus}`,
+              true,
+              true,
+              0,
+              service.penalty > 0,
+            )
           } else {
             // La prévision suit le bassin du contrat : capacité classique + réseau, ou inférence GPU + thermique.
             const share = signedShare(stats, def)
             const risk = Math.floor(share * serviceScale) < sla.target * 100
-            const request = `${signed ? 'En pause · ' : ''}Prévision : ${format(demand * share)} / ${format(demand)} req/s`
+            const request = `${signed ? 'En pause · ' : ''}Prévision : ${format(demand * share)} / ${format(demand)} req/s`
             const charge = risk ? ` · risque de −${credits(sla.penalty)}/s` : ''
             const action = signed ? 'Reprendre' : 'Signer'
             update(action, `${action} ${name}`, `${request}${charge}`, true, false, 0, risk)
@@ -398,10 +523,13 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
           if (machine.hidden === !visible) return
           machine.hidden = !visible
           if (visible && allowMotion) {
-            machine.animate([
-              { opacity: 0, translate: reducedMotion.matches ? 'none' : '0 32%' },
-              { opacity: 1, translate: 'none' },
-            ], roomAnimation)
+            machine.animate(
+              [
+                { opacity: 0, translate: reducedMotion.matches ? 'none' : '0 32%' },
+                { opacity: 1, translate: 'none' },
+              ],
+              roomAnimation,
+            )
           }
         })
       }
@@ -417,10 +545,13 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
         set('room-step', eraTitles[step]!)
         document.title = `Racktopia · ${eraTitles[step]}`
         if (advanced && allowMotion) {
-          milestone.animate([
-            { opacity: 0, transform: reducedMotion.matches ? 'none' : 'translateY(25%) scale(0.96)' },
-            { opacity: 1, transform: 'none' },
-          ], roomAnimation)
+          milestone.animate(
+            [
+              { opacity: 0, transform: reducedMotion.matches ? 'none' : 'translateY(25%) scale(0.96)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            roomAnimation,
+          )
         }
       }
     },
@@ -434,7 +565,13 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
       node.append(strong, body)
       toasts.append(node)
       if (!reducedMotion.matches) {
-        node.animate([{ opacity: 0, translate: '0 40%' }, { opacity: 1, translate: 'none' }], roomAnimation)
+        node.animate(
+          [
+            { opacity: 0, translate: '0 40%' },
+            { opacity: 1, translate: 'none' },
+          ],
+          roomAnimation,
+        )
       }
       window.setTimeout(() => node.remove(), 4_600)
       while (toasts.children.length > 4) toasts.firstElementChild?.remove()

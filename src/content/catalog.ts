@@ -297,6 +297,16 @@ export const contracts: Readonly<Record<string, Contract>> = {
   },
 }
 
+export const talents = {
+  thermique: { name: 'Thermique avancé', hint: '+8 % de refroidissement par niveau.', costs: [1, 2, 3] },
+  isolation: { name: 'Isolation thermique', hint: '−6 % d’électricité des machines par niveau.', costs: [1, 2, 3] },
+  diplomatie: { name: 'Diplomatie client', hint: '−10 % de pénalités SLA par niveau.', costs: [1, 2, 3] },
+  prudence: { name: 'Prudence opérationnelle', hint: '−20 % de chance d’incident par niveau.', costs: [1, 2, 3] },
+  reprise: { name: 'Service de nuit', hint: '+30 min de rattrapage hors-ligne par niveau.', costs: [1, 2, 3] },
+} as const
+
+export type TalentId = keyof typeof talents
+
 export const difficulties = {
   detente: { name: 'Détente', price: 0.85, penalty: 0.5, incident: 0.5 },
   standard: { name: 'Standard', price: 1, penalty: 1, incident: 1 },

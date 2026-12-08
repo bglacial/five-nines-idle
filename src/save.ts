@@ -1,6 +1,6 @@
 import { achievements } from './content/achievements.ts'
-import { contracts, difficulties, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
-import type { Difficulty } from './content/catalog.ts'
+import { contracts, difficulties, equipment, incidents, talents, tuning, upgrades } from './content/catalog.ts'
+import type { Difficulty, TalentId } from './content/catalog.ts'
 import { newGame, serviceScale } from './game/game.ts'
 import type { GameState } from './game/game.ts'
 
@@ -79,7 +79,7 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
 }
 
 function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
-  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen, difficulty } = data
+  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen, difficulty, sparks, talents: talentLevels } = data
   if (
     (aiReady !== undefined && typeof aiReady !== 'boolean') ||
     (lastSeen !== undefined && lastSeen !== null && !isCounter(lastSeen)) ||
@@ -88,7 +88,9 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     (prestiges !== undefined && !isCounter(prestiges)) ||
     (incidentCooldown !== undefined && !isCounter(incidentCooldown)) ||
     (earned !== undefined && !isKnownList(earned, achievementIds)) ||
-    (difficulty !== undefined && (typeof difficulty !== 'string' || !Object.hasOwn(difficulties, difficulty)))
+    (difficulty !== undefined && (typeof difficulty !== 'string' || !Object.hasOwn(difficulties, difficulty))) ||
+    (sparks !== undefined && !isCounter(sparks)) ||
+    (talentLevels !== undefined && !validTalents(talentLevels))
   )
     return undefined
   if (incident !== undefined && incident !== null) {
@@ -128,7 +130,16 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     achievements: earned ?? base.achievements,
     lastSeen: lastSeen ?? base.lastSeen,
     difficulty: (difficulty as Difficulty | undefined) ?? base.difficulty,
+    sparks: sparks ?? base.sparks,
+    talents: validTalents(talentLevels) ? talentLevels : base.talents,
   }
+}
+
+function validTalents(value: unknown): value is Record<string, number> {
+  if (!isRecord(value)) return false
+  return Object.entries(value).every(
+    ([id, level]) => Object.hasOwn(talents, id) && isCounter(level) && level <= talents[id as TalentId].costs.length,
+  )
 }
 
 export function loadGame(storage: SaveStorage): { state: GameState; issue?: string } {

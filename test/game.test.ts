@@ -10,6 +10,7 @@ import {
   activate,
   buy,
   buyMany,
+  buyTalent,
   catchUp,
   checkAchievements,
   clickRequest,
@@ -745,7 +746,7 @@ test('les talents dépensent des étincelles et modifient l’économie', () => 
   assert.equal(buyTalent(bought, 'thermique'), bought)
   bought = buyTalent({ ...newGame(), sparks: 3 }, 'thermique')
   assert.equal(bought.talents.thermique, 1)
-  assert.equal(bought.sparks, 3)
+  assert.equal(bought.sparks, 2)
   const rich = buyTalent(buyTalent(buyTalent({ ...newGame(), sparks: 6 }, 'thermique'), 'thermique'), 'thermique')
   assert.equal(rich.talents.thermique, 3)
   assert.equal(rich.sparks, 0)

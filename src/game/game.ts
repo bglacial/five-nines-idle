@@ -1,6 +1,6 @@
 import { achievements } from '../content/achievements.ts'
-import { contracts, difficulties, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
-import type { Difficulty, Requirement } from '../content/catalog.ts'
+import { contracts, difficulties, equipment, incidents, talents, tuning, upgrades } from '../content/catalog.ts'
+import type { Difficulty, Requirement, TalentId } from '../content/catalog.ts'
 
 export const scale = 1_000
 export const serviceScale = 10_000
@@ -26,6 +26,8 @@ export type GameState = Readonly<{
   achievements: readonly string[]
   lastSeen: number | null
   difficulty: Difficulty
+  sparks: number
+  talents: Readonly<Partial<Record<TalentId, number>>>
 }>
 
 export function newGame(): GameState {
@@ -50,7 +52,22 @@ export function newGame(): GameState {
     achievements: [],
     lastSeen: null,
     difficulty: 'standard',
+    sparks: 0,
+    talents: {},
   }
+}
+
+function talentLevel(state: GameState, id: TalentId) {
+  return state.talents[id] ?? 0
+}
+
+export function buyTalent(state: GameState, id: TalentId): GameState {
+  const talent = Object.hasOwn(talents, id) ? talents[id] : undefined
+  if (!talent) return state
+  const level = talentLevel(state, id)
+  const cost = talent.costs[level]
+  if (cost === undefined || state.sparks < cost) return state
+  return { ...state, sparks: state.sparks - cost, talents: { ...state.talents, [id]: level + 1 } }
 }
 
 export function checkAchievements(state: GameState, stats = economy(state)): string[] {
@@ -128,6 +145,8 @@ export function economy(state: GameState, sampleService = false) {
     }
     if ('electricityMultiplier' in effect) machineElectricity *= effect.electricityMultiplier
   }
+  cooling *= 1 + 0.08 * talentLevel(state, 'thermique')
+  machineElectricity *= 1 - 0.06 * talentLevel(state, 'isolation')
 
   const incident = state.incident ? incidents[state.incident.id] : undefined
   if (incident?.capacityMultiplier) capacity *= incident.capacityMultiplier
@@ -176,7 +195,7 @@ export function economy(state: GameState, sampleService = false) {
     return { id, delivered, revenue, history, quality, penalty, qualified, bonus }
   })
   const revenue = services.reduce((total, service) => total + service.revenue, 0)
-  const penalties = Math.round(services.reduce((total, service) => total + service.penalty, 0) * difficulties[state.difficulty].penalty)
+  const penalties = Math.round(services.reduce((total, service) => total + service.penalty, 0) * difficulties[state.difficulty].penalty * (1 - 0.1 * talentLevel(state, 'diplomatie')))
   const electricity = machineElectricity + otherElectricity
   const profit = Math.round((revenue - electricity - penalties) * scale) / scale
 
@@ -293,7 +312,7 @@ export function activate(state: GameState, id: string): GameState {
 }
 
 export function catchUp(state: GameState, seconds: number): { state: GameState; earned: number; seconds: number } {
-  const capped = Math.min(Math.floor(seconds), tuning.offlineCap)
+  const capped = Math.min(Math.floor(seconds), tuning.offlineCap + 1800 * talentLevel(state, 'reprise'))
   if (capped <= 0) return { state, earned: 0, seconds: 0 }
 
   let next = state
@@ -332,6 +351,8 @@ export function doPrestige(state: GameState): GameState {
     prestiges: state.prestiges + 1,
     stats: state.stats,
     achievements: state.achievements,
+    sparks: state.sparks + prestigeGain(state),
+    talents: state.talents,
   }
   return grantAchievements(next)
 }
@@ -359,7 +380,7 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
   if (state.incidentCooldown > 0) {
     return { incident: null, incidentCooldown: state.incidentCooldown - 1, incidents: state.stats.incidents }
   }
-  const chance = tuning.incidentChance * difficulties[state.difficulty].incident
+  const chance = tuning.incidentChance * difficulties[state.difficulty].incident * (1 - 0.2 * talentLevel(state, 'prudence'))
   if (state.contracts.length < 2 || demand + inferenceDemand === 0 || rng() >= chance) {
     return { incident: null, incidentCooldown: 0, incidents: state.stats.incidents }
   }

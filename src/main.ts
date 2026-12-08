@@ -460,6 +460,12 @@ function startGame(ownsSave: boolean) {
   updateVisibility()
 }
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register(new URL('sw.js', document.baseURI).href).catch(() => undefined)
+  })
+}
+
 if (navigator.locks) {
   void navigator.locks
     .request('racktopia.save', { ifAvailable: true }, async (lock) => {

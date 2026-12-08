@@ -942,6 +942,19 @@ meter.is-warning::-moz-meter-bar {
   font: 600 0.7rem/1.2 var(--mono);
   letter-spacing: 0.08em;
 }
+.save-code-row {
+  padding: 0.6rem 1.1rem 0.2rem;
+}
+.save-code-row textarea {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--muted);
+  font: 500 0.7rem/1.4 var(--mono);
+  resize: vertical;
+}
 .difficulty-row {
   display: flex;
   align-items: center;

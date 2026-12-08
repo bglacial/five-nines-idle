@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { activate, buy, economy, newGame, tick, toggleService } from '../src/game/game.ts'
-import { loadGame, saveGame, saveKey } from '../src/save.ts'
+import type { GameState } from '../src/game/game.ts'
+import { exportSave, importSave, loadGame, saveGame, saveKey, backupKey } from '../src/save.ts'
 
 function memory(raw: string | null = null) {
   const items = new Map<string, string | null>([[saveKey, raw]])
@@ -164,6 +165,31 @@ test('sauvegarde illisible ou future conservée intacte', () => {
     assert.ok(issue)
     assert.equal(storage.getItem(saveKey), raw)
   }
+})
+
+test('le checksum et la copie de secours protègent la progression', () => {
+  const storage = memory()
+  const state = { ...newGame(), balance: 123_456 }
+  assert.equal(saveGame(storage, state), true)
+  const first = storage.getItem(saveKey)!
+  assert.equal(saveGame(storage, { ...state, balance: 654_321 }), true)
+  assert.equal(storage.getItem(backupKey), first)
+
+  storage.setItem(saveKey, storage.getItem(saveKey)!.replace('"balance":654321', '"balance":1'))
+  const loaded = loadGame(storage)
+  assert.equal(loaded.state.balance, 123_456)
+  assert.ok(loaded.issue?.includes('secours'))
+})
+
+test('les codes de sauvegarde font l’aller-retour et rejettent les altérations', () => {
+  const state = { ...newGame(), balance: 777_000, traffic: 12_345 }
+  const back = importSave(exportSave(state))
+  assert.ok(!('issue' in back))
+  assert.deepEqual((back as { state: GameState }).state, state)
+  const code = exportSave(state)
+  const tampered = `${code.slice(0, -4)}${code.endsWith('AAAA') ? 'BBBB' : 'AAAA'}`
+  assert.ok('issue' in importSave(tampered))
+  assert.ok('issue' in importSave('pas du base64 !!!'))
 })
 
 test('le jeu survit à un stockage inaccessible', () => {

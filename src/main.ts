@@ -25,7 +25,7 @@ import {
 } from './game/game.ts'
 import type { GameState } from './game/game.ts'
 import type { Difficulty } from './content/catalog.ts'
-import { loadGame, loadMuted, loadRecords, saveGame, saveMuted, saveRecords } from './save.ts'
+import { exportSave, importSave, loadGame, loadMuted, loadRecords, saveGame, saveMuted, saveRecords } from './save.ts'
 import { createDialogs } from './ui/dialogs.ts'
 import { createSound } from './ui/sound.ts'
 import { createView, element, today } from './ui/view.ts'
@@ -357,6 +357,24 @@ function startGame(ownsSave: boolean) {
   }
   soundButton.addEventListener('click', toggleMute)
   element('prestige-open').addEventListener('click', () => dialogs.showPrestige(career))
+  const saveCode = element<HTMLTextAreaElement>('save-code')
+  element('save-export').addEventListener('click', () => {
+    saveCode.value = exportSave(career)
+    saveCode.select()
+    view.say('Code de sauvegarde exporté dans le champ.')
+  })
+  element('save-import').addEventListener('click', () => {
+    const result = importSave(saveCode.value)
+    if ('issue' in result) {
+      sound.play('error')
+      view.toast('Import refusé', result.issue)
+      view.say(result.issue)
+      return
+    }
+    const ok = apply(result.state, 'Sauvegarde importée.')
+    sound.play(ok ? 'buy' : 'error')
+    if (ok) view.toast('Sauvegarde importée', 'La carrière chargée remplace la précédente.')
+  })
   element('incident-choice').addEventListener('click', () => {
     const ok = apply(resolveIncident(state), 'Incident résorbé.')
     sound.play(ok ? 'buy' : 'error')

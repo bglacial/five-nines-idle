@@ -6,6 +6,7 @@ import type { GameState } from './game/game.ts'
 
 const schemaVersion = 3
 export const saveKey = 'racktopia.save'
+export const backupKey = 'racktopia.backup'
 
 const achievementIds = Object.fromEntries(achievements.map(({ id }) => [id, true]))
 
@@ -182,27 +183,90 @@ export function loadGame(storage: SaveStorage): { state: GameState; issue?: stri
   } catch {
     return { state: newGame(), issue: 'Stockage local inaccessible' }
   }
-  if (saved === null) return { state: newGame() }
-
-  try {
-    const data: unknown = JSON.parse(saved)
-    if (isRecord(data)) {
-      if (data.schemaVersion === 1 || data.schemaVersion === 2 || data.schemaVersion === schemaVersion) {
-        const state = parseState(data)
-        if (state) return { state }
-      } else if (isCounter(data.schemaVersion)) {
-        return { state: newGame(), issue: 'Version de sauvegarde incompatible' }
+  if (saved !== null) {
+    const state = readSave(saved)
+    if (state) return { state }
+    try {
+      const backup = storage.getItem(backupKey)
+      const fallback = backup !== null ? readSave(backup) : undefined
+      if (fallback) {
+        return { state: fallback, issue: 'Sauvegarde principale illisible : copie de secours chargée.' }
       }
+    } catch {
+      // The backup simply cannot be read.
     }
-  } catch {
-    // The original is kept until the player confirms a reset.
+    return { state: newGame(), issue: 'Sauvegarde illisible' }
   }
-  return { state: newGame(), issue: 'Sauvegarde illisible' }
+  return { state: newGame() }
+}
+
+function readSave(raw: string): GameState | undefined {
+  try {
+    return validateData(JSON.parse(raw))
+  } catch {
+    return undefined
+  }
+}
+
+function validateData(data: unknown): GameState | undefined {
+  if (!isRecord(data)) return undefined
+  const { checksum, ...rest } = data
+  if (checksum !== undefined && (typeof checksum !== 'string' || checksum !== fnv1a(JSON.stringify(rest)))) {
+    return undefined
+  }
+  if (data.schemaVersion === 1 || data.schemaVersion === 2 || data.schemaVersion === schemaVersion) {
+    return parseState(data)
+  }
+  return undefined
+}
+
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+function encodeBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary)
+}
+
+function decodeBase64(text: string): string {
+  const binary = atob(text)
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+
+function serialize(state: GameState): string {
+  const payload = JSON.stringify({ schemaVersion, ...state })
+  return JSON.stringify({ ...JSON.parse(payload), checksum: fnv1a(payload) })
+}
+
+export function exportSave(state: GameState): string {
+  return encodeBase64(serialize(state))
+}
+
+export function importSave(raw: string): { state: GameState } | { issue: string } {
+  try {
+    const data: unknown = JSON.parse(decodeBase64(raw.trim()))
+    const state = validateData(data)
+    if (state) return { state }
+  } catch {
+    // Any decoding failure lands here.
+  }
+  return { issue: 'Code de sauvegarde invalide' }
 }
 
 export function saveGame(storage: SaveStorage, state: GameState) {
   try {
-    storage.setItem(saveKey, JSON.stringify({ schemaVersion, ...state }))
+    const previous = storage.getItem(saveKey)
+    storage.setItem(saveKey, serialize(state))
+    if (previous !== null) storage.setItem(backupKey, previous)
     return true
   } catch {
     return false

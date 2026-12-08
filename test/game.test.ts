@@ -23,6 +23,7 @@ import {
   grantAchievements,
   newGame,
   prestigeGain,
+  resolveIncident,
   prestigeParts,
   roomConditions,
   scale,
@@ -723,6 +724,21 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
   assert.ok(reborn.parts >= 9)
   for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
   assert.deepEqual(reborn.stats, crowned.stats)
+})
+
+test('un incident à décision se paie pour être coupé court', () => {
+  const state = { ...newGame(), balance: 5_000 * scale, incident: { id: 'panne', left: 10 } }
+  const fixed = resolveIncident(state)
+  assert.equal(fixed.incident, null)
+  assert.equal(fixed.balance, 3_500 * scale)
+  assert.equal(fixed.incidentCooldown, 45)
+  assert.equal(resolveIncident(fixed), fixed)
+  const poorState = { ...state, balance: 100 * scale }
+  assert.equal(resolveIncident(poorState), poorState)
+  const noChoiceState = { ...state, incident: { id: 'pic', left: 10 } }
+  assert.equal(resolveIncident(noChoiceState), noChoiceState)
+  const fresh = newGame()
+  assert.equal(resolveIncident(fresh), fresh)
 })
 
 test('le contrat quotidien récompense le rendez-vous servi une seule fois', () => {

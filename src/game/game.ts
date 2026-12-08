@@ -380,6 +380,19 @@ export function doPrestige(state: GameState): GameState {
   return grantAchievements(next)
 }
 
+export function resolveIncident(state: GameState): GameState {
+  const incident = state.incident
+  if (!incident) return state
+  const choice = incidents[incident.id]?.choice
+  if (!choice || state.balance < choice.cost * scale) return state
+  return {
+    ...state,
+    balance: state.balance - choice.cost * scale,
+    incident: null,
+    incidentCooldown: tuning.incidentCooldown,
+  }
+}
+
 export function toggleService(state: GameState, id: string): GameState {
   if (!state.contracts.includes(id) || !contracts[id]?.sla) return state
   if (state.pausedContracts.includes(id)) {

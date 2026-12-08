@@ -46,6 +46,8 @@ export type Incident = {
   coolingMultiplier?: number
   demandMultiplier?: number
   electricityMultiplier?: number
+  /** Décision possible tant que l'incident court : payer coupe l'incident court. */
+  choice?: { label: string; cost: number }
 }
 
 export const equipment: Readonly<Record<string, Equipment>> = {
@@ -195,6 +197,7 @@ export const incidents: Readonly<Record<string, Incident>> = {
     duration: 25,
     weight: 3,
     capacityMultiplier: 0.7,
+    choice: { label: 'Réparation express', cost: 1_500 },
   },
   canicule: {
     name: 'Canicule',
@@ -202,6 +205,7 @@ export const incidents: Readonly<Record<string, Incident>> = {
     duration: 30,
     weight: 2,
     coolingMultiplier: 0.65,
+    choice: { label: 'Coupure partielle', cost: 900 },
   },
   pic: {
     name: 'Pic de trafic',

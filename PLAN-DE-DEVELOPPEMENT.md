@@ -87,6 +87,10 @@ Le prix de chaque équipement double après chaque achat.
 - Contrôler l’unicité des identifiants, les références et cycles de déblocage, les valeurs numériques et la possibilité d’atteindre le premier jalon. Conserver les valeurs économiques dans le catalogue et les formules dans le moteur.
 - Pour chaque lot, rejouer une partie neuve et reprendre une sauvegarde de la version précédente jusqu’à l’accès au nouveau contenu. Une partie déjà arrivée au jalon conserve ce jalon si l’équilibrage change.
 
+## Lot « Horizons » — livré le 2026-12-08
+
+Le lot d'extension a été implémenté au-delà du plan initial : ères **Empire de l'IA** (capacité d'inférence GPU, contrats `chatbot`/`generative`/`training`, refroidissement cryogénique, overclocking) et **Cloud orbital** (modules orbitaux, liaison laser, contrat final `deepspace`, objectif de victoire atteignable), plus les mécaniques reportées en fin de plan : incidents aléatoires (RNG injectable), production hors-ligne plafonnée et prestige (« Introduction en bourse »). S'y ajoutent les succès, le mode Défis chronométrés, les sons synthétisés et la sauvegarde schéma 3 avec migration des versions 1 et 2. Le détail des décisions tient dans [docs/superpowers/specs/2026-12-08-racktopia-horizons-design.md](docs/superpowers/specs/2026-12-08-racktopia-horizons-design.md) et [docs/superpowers/plans/2026-12-08-racktopia-horizons.md](docs/superpowers/plans/2026-12-08-racktopia-horizons.md). Le « Cloud mondial » multi-sites reste reporté : le site unique avec second type de capacité tient la durée de vie visée sans dupliquer la simulation.
+
 ## Validation avant livraison
 
 | Niveau | Vérifications prioritaires |

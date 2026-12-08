@@ -395,6 +395,72 @@ for (const [name, path] of Object.entries(paths)) {
   })
 }
 
+test('partie de zéro à la victoire Orbitale', (t) => {
+  let state = activate(newGame(), 'blog')
+  let seconds = 0
+  const step = () => {
+    assert.ok(++seconds <= 10_800, 'La victoire dépasse les 3 h simulées')
+    if ((state.inventory.pc ?? 0) === 0) state = clickRequest(state)
+    state = activate(state, 'shop')
+    state = tick(state, () => 1)
+  }
+  const until = (predicate) => { while (!predicate(state)) step() }
+  const buyTo = (id, quantity) => {
+    while ((state.inventory[id] ?? 0) < quantity) {
+      while (!getOffer(state, id).affordable) step()
+      state = buy(state, id)
+    }
+  }
+
+  buyTo('pc', 3)
+  buyTo('fan', 1)
+  buyTo('pc', 7)
+  until((current) => current.traffic >= 11_000 * scale)
+  buyTo('rack', 1)
+  buyTo('fan', 2)
+  until((current) => current.roomReady)
+  const roomAt = seconds
+
+  state = activate(state, 'video')
+  buyTo('eco-server', 1)
+  buyTo('industrial-cooling', 1)
+  until((current) => economy(current).served === 50)
+  buyTo('uplink', 1)
+  buyTo('eco-server', 3)
+  buyTo('rack', 2)
+  buyTo('industrial-cooling', 2)
+  buyTo('fan', 4)
+  state = activate(state, 'backup')
+  until((current) => economy(current).served === 80)
+  state = toggleService(activate(state, 'live'), 'live')
+  buyTo('fiber', 1)
+  buyTo('dense-server', 1)
+  buyTo('liquid-cooling', 1)
+  state = toggleService(state, 'live')
+  until((current) => economy(current).served === 125)
+  buyTo('eco-server', 4)
+  buyTo('rack', 3)
+  state = activate(state, 'payments')
+  until((current) => economy(current).served === 180)
+  until((current) => current.datacenterReady)
+  const datacenterAt = seconds
+
+  buyTo('cryo-cooling', 2)
+  buyTo('gpu-cluster', 3)
+  state = activate(activate(state, 'chatbot'), 'generative')
+  until((current) => current.aiReady)
+  const aiAt = seconds
+
+  buyTo('orbital-module', 2)
+  buyTo('laser-link', 1)
+  state = activate(state, 'deepspace')
+  until((current) => economy(current).served === 480)
+  until((current) => current.victory)
+  const minutes = (value) => `${Math.floor(value / 60)} min ${value % 60} s`
+  t.diagnostic(`Salle ${minutes(roomAt)} · Datacenter ${minutes(datacenterAt)} · IA ${minutes(aiAt)} · Victoire ${minutes(seconds)}`)
+  assert.equal(state.victory, true)
+})
+
 test('le catalogue est cohérent et les prérequis matériels sont acycliques', () => {
   const entries = [equipment, upgrades, contracts].flatMap(Object.entries)
   assert.equal(new Set(entries.map(([id]) => id)).size, entries.length)

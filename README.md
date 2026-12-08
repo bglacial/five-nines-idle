@@ -1,6 +1,6 @@
 # Racktopia
 
-Un clicker de gestion de datacenter pour navigateur. Commence dans un garage, automatise le traitement des requêtes et transforme ton installation en salle serveur rentable.
+Un clicker de gestion de datacenter pour navigateur. Commence dans un garage, automatise le traitement des requêtes, puis traverse cinq ères : salle serveur, datacenter certifié, Empire de l'IA, cloud orbital — avec défis chronométrés, succès, incidents et prestige pour prolonger la partie bien au-delà de la victoire.
 
 ## Lancer le jeu
 
@@ -25,20 +25,41 @@ Passe de 50 à 180 req/s avec trois contrats pro. Le réseau de départ plafonne
 
 Avant de signer, compare le débit prévu et la pénalité au tarif du contrat. Une fois signé, un contrat pro rapporte selon les requêtes servies et applique sa pénalité quand son taux de service moyen sur les 60 dernières secondes jouées passe sous son seuil. La première fenêtre complète conforme verse une prime. Tu peux suspendre un contrat pour libérer du débit : la mesure recommence à la reprise, et chaque prime n’est versée qu’une fois.
 
-La certification Datacenter demande les trois contrats pro conformes sur une fenêtre pleine, les 180 req/s entièrement servies et un profit net positif. Elle verse **20 000 CR**.
+La certification Datacenter demande les trois contrats pro conformes sur une fenêtre pleine, les 180 req/s entièrement servies et un profit net positif. Elle verse **20 000 CR**.
+
+### Les ères Horizons
+
+Au-delà du datacenter, deux nouvelles ères prolongent la partie :
+
+- **Empire de l'IA** — deux grappes GPU, les contrats d'inférence (`chatbot`, `generative`) entièrement servis et un profit positif. Débloque le refroidissement cryogénique, l'overclocking et le contrat **Réseau interplanétaire**. Prime : 50 000 CR.
+- **Cloud orbital** — modules orbitaux et liaison laser pour servir les 480 req/s du contrat final. Prime : 100 000 CR et écran de victoire ; la partie continue ensuite en mode infini.
+
+La capacité d'inférence (req/s GPU) se sert indépendamment de la capacité classique, sur le même facteur thermique. Un parcours simulé complet atteint la victoire en **86 min 43 s** (salle 19 min 40 s, datacenter 52 min 54 s, IA 75 min 22 s).
+
+### Modes de jeu et prolongation
+
+| Mécanique | Description |
+| --- | --- |
+| **Défis** | Cinq scénarios chronométrés joués dans une session isolée (la carrière reprend ensuite). Records de temps conservés localement. |
+| **Succès** | 28 succès à débloquer, toast et annonce lecteur d'écran, panneau dédié. |
+| **Incidents** | Panne, canicule, pic de trafic ou surge électrique : multiplicateurs temporaires, bannière dans la scène, RNG injectable pour les tests. |
+| **Introduction en bourse** | Prestige disponible dès le datacenter : les parts gagnées (`cbrt(gains/20 000)`) rapportent +5 % de recettes chacune ; succès, parts et statistiques survivent à la réinitialisation. |
+| **Hors-ligne** | Au retour, la production plafonnée (60 min, 60 % d'efficacité) est versée et expliquée dans une modale. |
+| **Sons** | Bouchons WebAudio synthétisés (aucun asset audio), bouton muet persisté. |
 
 ## Développer et vérifier
 
 | Commande | Résultat |
 | --- | --- |
 | `npm run typecheck` | Vérifie les types TypeScript. |
-| `npm test` | Teste le moteur, le catalogue, l’horloge et la sauvegarde. |
+| `npm test` | Teste le moteur, le catalogue, l'horloge, la sauvegarde et les défis. |
 | `npm run build` | Vérifie les types et compile le jeu statique dans `dist/`. |
 | `npm run preview` | Sert le build localement. |
 
 - Le catalogue et les paramètres de jeu se trouvent dans [`src/content/catalog.ts`](src/content/catalog.ts). Les prix et prérequis sont lus par le moteur et l’interface.
 - Le moteur et l’horloge sont dans [`src/game/`](src/game/). Les montants sont conservés en millièmes de crédit. Le moteur reste indépendant du DOM.
 - La sauvegarde JSON versionnée est gérée par [`src/save.ts`](src/save.ts). Les sauvegardes de version 1 se chargent avec leur progression et passent en version 2 à la prochaine écriture. Lorsqu’une sauvegarde est illisible ou incompatible, la session de secours préserve l’original jusqu’à la réinitialisation confirmée.
-- Deux parcours automatisés atteignent la salle serveur en **17 min 49 s** et **19 min 41 s**, puis le datacenter en **34 min 49 s** et **44 min 34 s**. Il s’agit de temps de simulation avec un achat dès que les conditions sont remplies.
+- Deux parcours automatisés atteignent la salle serveur en **17 min 49 s** et **19 min 41 s**, puis le datacenter en **34 min 49 s** et **44 min 34 s** ; un troisième parcourt les cinq ères jusqu'à la victoire en **86 min 43 s**. Il s'agit de temps de simulation avec un achat dès que les conditions sont remplies.
+- La sauvegarde est en schéma 3 : les formats 1 et 2 se chargent avec leurs progrès et migrent à la première écriture. Les records de défis et la préférence son vivent dans `racktopia.records` et `racktopia.settings`.
 
 Le [plan de développement](PLAN-DE-DEVELOPPEMENT.md) détaille les extensions possibles après la salle serveur.

@@ -79,6 +79,7 @@ Fonction pure `checkAchievements(state, stats)` appelée par `tick`, `buy`, `act
 
 - `src/ui/sound.ts` : briches WebAudio synthétisées (clic, achat, contrat, jalon, incident, succès, erreur, victoire), bouton muet persisté (`racktopia.settings`), contexte créé au premier geste utilisateur.
 - Visuels : deux fonds générés (`ai-hall`, `orbital-station`) dans le style des découpes existantes, croisement de fond par ère comme `server-art` aujourd'hui ; SVG maison pour les nouvelles machines (GPU, module orbital) dans le style `pc.svg`/`rack.svg`.
+- **Note d'exécution** : la génération d'images par modèle a échoué (crédits OpenRouter insuffisants, bloquant externe). Repli tenu : les deux fonds et les sprites sont des dioramas vectoriels originaux (`ai-hall.svg`, `orbital-hall.svg`, `gpu.svg`, `orbital.svg`) construits avec le langage isométrique et la palette existants, vérifiés par captures headless Chrome/CDP des quatre ères.
 
 ### Sauvegarde
 

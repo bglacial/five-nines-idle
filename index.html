@@ -16,6 +16,12 @@
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>Racktopia</span>
         </div>
+        <nav class="topbar-actions" aria-label="Modes de jeu et informations">
+          <button id="btn-challenges" type="button">Défis</button>
+          <button id="btn-achievements" type="button">Succès</button>
+          <button id="btn-stats" type="button">Stats</button>
+          <button id="btn-sound" type="button" aria-pressed="true">Son</button>
+        </nav>
         <p class="save-indicator" id="save-status"><span class="status-light" aria-hidden="true"></span><span id="save-label">Sauvegarde locale</span></p>
       </div>
     </header>
@@ -127,14 +133,94 @@
 
       <footer class="footer">
         <p id="save-note">La production tourne tant que cette page est visible.</p>
-        <details class="reset">
-          <summary>Nouvelle partie</summary>
-          <div class="reset-confirm">
-            <p id="reset-note">La progression sauvegardée sera effacée.</p>
-            <button id="reset-game" type="button">Confirmer la réinitialisation</button>
-          </div>
-        </details>
+        <div class="footer-actions">
+          <details class="prestige" id="prestige-entry" hidden>
+            <summary>Introduction en bourse</summary>
+            <div class="prestige-confirm">
+              <p id="prestige-note">Relance une carrière plus riche.</p>
+              <button id="prestige-open" type="button">Voir la proposition</button>
+            </div>
+          </details>
+          <details class="reset">
+            <summary>Nouvelle partie</summary>
+            <div class="reset-confirm">
+              <p id="reset-note">La progression sauvegardée sera effacée.</p>
+              <button id="reset-game" type="button">Confirmer la réinitialisation</button>
+            </div>
+          </details>
+        </div>
       </footer>
+
+      <dialog id="challenges-dialog" aria-labelledby="challenges-title">
+        <div class="dialog-head">
+          <h2 id="challenges-title">Défis chronométrés</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer les défis">×</button>
+        </div>
+        <p class="dialog-note">Chaque défi se joue dans une session isolée : la carrière reprend ensuite exactement où elle était.</p>
+        <ul id="challenge-list" class="dialog-list"></ul>
+      </dialog>
+
+      <div class="challenge-hud" id="challenge-hud" hidden>
+        <div class="challenge-head">
+          <strong id="challenge-name"></strong>
+          <span id="challenge-briefing"></span>
+        </div>
+        <div class="challenge-timer"><span>Temps restant</span><strong id="challenge-time">0:00</strong></div>
+        <progress id="challenge-progress" max="1" value="0" aria-label="Temps écoulé"></progress>
+        <button id="challenge-abandon" type="button">Abandonner</button>
+      </div>
+
+      <dialog id="achievements-dialog" aria-labelledby="achievements-title">
+        <div class="dialog-head">
+          <h2 id="achievements-title">Succès</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer les succès">×</button>
+        </div>
+        <p id="achievements-count" class="dialog-note"></p>
+        <ul id="achievement-list" class="achievement-grid"></ul>
+      </dialog>
+
+      <dialog id="stats-dialog" aria-labelledby="stats-title">
+        <div class="dialog-head">
+          <h2 id="stats-title">Statistiques</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer les statistiques">×</button>
+        </div>
+        <dl id="stats-list" class="stats-list"></dl>
+      </dialog>
+
+      <dialog id="prestige-dialog" aria-labelledby="prestige-title">
+        <div class="dialog-head">
+          <h2 id="prestige-title">Introduction en bourse</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer la proposition">×</button>
+        </div>
+        <p id="prestige-gain" class="dialog-note"></p>
+        <h3>Conservé</h3>
+        <ul id="prestige-keep" class="dialog-list"></ul>
+        <h3>Remis à zéro</h3>
+        <ul id="prestige-lose" class="dialog-list"></ul>
+        <div class="dialog-actions">
+          <button id="prestige-confirm" type="button">Confirmer l’introduction</button>
+        </div>
+      </dialog>
+
+      <dialog id="offline-dialog" aria-labelledby="offline-title">
+        <div class="dialog-head">
+          <h2 id="offline-title">Pendant votre absence</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer le rapport">×</button>
+        </div>
+        <p id="offline-text" class="dialog-note"></p>
+      </dialog>
+
+      <dialog id="victory-dialog" aria-labelledby="victory-title">
+        <div class="dialog-head">
+          <h2 id="victory-title">Cloud orbital opérationnel</h2>
+          <button type="button" class="dialog-close" data-close aria-label="Fermer la victoire">×</button>
+        </div>
+        <p id="victory-text" class="dialog-note"></p>
+        <div class="dialog-actions">
+          <button id="victory-continue" type="button">Continuer l’optimisation</button>
+          <button id="victory-prestige" type="button">Relancer une carrière en bourse</button>
+        </div>
+      </dialog>
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>
       <noscript><p>Active JavaScript pour jouer à Racktopia.</p></noscript>

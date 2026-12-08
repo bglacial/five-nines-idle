@@ -120,3 +120,47 @@ export function saveGame(storage: SaveStorage, state: GameState) {
     return false
   }
 }
+
+export const settingsKey = 'racktopia.settings'
+export const recordsKey = 'racktopia.records'
+
+export function loadMuted(storage: SaveStorage): boolean {
+  try {
+    const raw = storage.getItem(settingsKey)
+    return raw !== null && (JSON.parse(raw) as { muted?: boolean }).muted === true
+  } catch {
+    return false
+  }
+}
+
+export function saveMuted(storage: SaveStorage, muted: boolean) {
+  try {
+    storage.setItem(settingsKey, JSON.stringify({ muted }))
+  } catch {
+    // The preference simply is not kept.
+  }
+}
+
+export function loadRecords(storage: SaveStorage): Record<string, number> {
+  try {
+    const raw = storage.getItem(recordsKey)
+    if (raw === null) return {}
+    const data: unknown = JSON.parse(raw)
+    if (!isRecord(data)) return {}
+    const records: Record<string, number> = {}
+    for (const [key, value] of Object.entries(data)) {
+      if (typeof value === 'number' && value >= 0) records[key] = value
+    }
+    return records
+  } catch {
+    return {}
+  }
+}
+
+export function saveRecords(storage: SaveStorage, records: Record<string, number>) {
+  try {
+    storage.setItem(recordsKey, JSON.stringify(records))
+  } catch {
+    // Records are a bonus, never a blocker.
+  }
+}

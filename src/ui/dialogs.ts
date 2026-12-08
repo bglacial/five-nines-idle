@@ -1,0 +1,178 @@
+import { achievements } from '../content/achievements.ts'
+import { challenges } from '../content/challenges.ts'
+import type { Challenge } from '../content/challenges.ts'
+import { prestigeGain, scale } from '../game/game.ts'
+import type { GameState } from '../game/game.ts'
+import { element } from './view.ts'
+
+const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
+const format = (value: number) => numbers.format(value)
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
+function row(name: string, detail: string, hint: string) {
+  const item = document.createElement('li')
+  const text = document.createElement('div')
+  text.className = 'offer-text'
+  const title = document.createElement('span')
+  title.className = 'offer-name'
+  title.textContent = name
+  const effect = document.createElement('span')
+  effect.className = 'offer-effect'
+  effect.textContent = detail
+  const requirement = document.createElement('span')
+  requirement.className = 'offer-requirement'
+  requirement.textContent = hint
+  text.append(title, effect, requirement)
+  item.append(text)
+  return item
+}
+
+export function createDialogs(handlers: {
+  onChallenge: (id: string) => void
+  onAbandon: () => void
+  onPrestige: () => void
+}) {
+  const dialogs = {
+    challenges: element<HTMLDialogElement>('challenges-dialog'),
+    achievements: element<HTMLDialogElement>('achievements-dialog'),
+    stats: element<HTMLDialogElement>('stats-dialog'),
+    prestige: element<HTMLDialogElement>('prestige-dialog'),
+    offline: element<HTMLDialogElement>('offline-dialog'),
+    victory: element<HTMLDialogElement>('victory-dialog'),
+  }
+  for (const dialog of Object.values(dialogs)) {
+    dialog.querySelector('.dialog-close')?.addEventListener('click', () => dialog.close())
+  }
+
+  const challengeList = element('challenge-list')
+  const challengeButtons = new Map<string, HTMLButtonElement>()
+  for (const def of challenges) {
+    const item = row(def.name, `${clock(def.timeLimit)} chrono`, def.briefing)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'offer-button'
+    button.setAttribute('aria-label', `Lancer le défi ${def.name}`)
+    item.append(button)
+    button.addEventListener('click', () => {
+      dialogs.challenges.close()
+      handlers.onChallenge(def.id)
+    })
+    challengeButtons.set(def.id, button)
+    challengeList.append(item)
+  }
+
+  const hud = element('challenge-hud')
+  const hudName = element('challenge-name')
+  const hudBriefing = element('challenge-briefing')
+  const hudTime = element('challenge-time')
+  const hudProgress = element<HTMLProgressElement>('challenge-progress')
+  element('challenge-abandon').addEventListener('click', handlers.onAbandon)
+
+  const achievementList = element('achievement-list')
+  const achievementCount = element('achievements-count')
+  const statsList = element('stats-list')
+  const prestigeGainNote = element('prestige-gain')
+  const keepList = element('prestige-keep')
+  const loseList = element('prestige-lose')
+  element('prestige-confirm').addEventListener('click', () => {
+    dialogs.prestige.close()
+    handlers.onPrestige()
+  })
+  const offlineText = element('offline-text')
+  const victoryText = element('victory-text')
+  element('victory-continue').addEventListener('click', () => dialogs.victory.close())
+
+  function stat(label: string, value: string) {
+    const wrapper = document.createElement('div')
+    const term = document.createElement('dt')
+    term.textContent = label
+    const detail = document.createElement('dd')
+    detail.textContent = value
+    wrapper.append(term, detail)
+    statsList.append(wrapper)
+  }
+
+  return {
+    showChallenges(records: Record<string, number>) {
+      for (const [id, button] of challengeButtons) {
+        const best = records[id]
+        button.textContent = best === undefined ? 'Lancer' : `Record ${clock(best)}`
+      }
+      dialogs.challenges.showModal()
+    },
+    showAchievements(state: GameState) {
+      achievementList.replaceChildren()
+      for (const achievement of achievements) {
+        const earned = state.achievements.includes(achievement.id)
+        const item = row(
+          earned ? achievement.name : 'Succès verrouillé',
+          earned ? achievement.hint : 'Indice : ' + achievement.hint,
+          earned ? 'Obtenu' : 'À débloquer',
+        )
+        item.classList.toggle('is-done', earned)
+        achievementList.append(item)
+      }
+      achievementCount.textContent = `${state.achievements.length} / ${achievements.length} succès obtenus.`
+      dialogs.achievements.showModal()
+    },
+    showStats(state: GameState, records: Record<string, number>) {
+      statsList.replaceChildren()
+      stat('Requêtes traitées à la main', format(state.stats.clicks))
+      stat('Requêtes servies au total', format(state.traffic / scale))
+      stat('Temps de jeu visible', clock(state.stats.seconds))
+      stat('Incidents subis', format(state.stats.incidents))
+      stat('Crédits gagnés à jamais', format(state.stats.earned))
+      stat('Carrières en bourse', format(state.prestiges))
+      stat('Parts détenues', format(state.parts))
+      stat('Succès', `${state.achievements.length} / ${achievements.length}`)
+      const era = state.victory ? 'Cloud orbital' : state.aiReady ? 'Empire de l’IA' : state.datacenterReady ? 'Datacenter' : state.roomReady ? 'Salle serveur' : 'Garage'
+      stat('Ère atteinte', era)
+      for (const def of challenges) {
+        const best = records[def.id]
+        if (best !== undefined) stat(`Record · ${def.name}`, clock(best))
+      }
+      dialogs.stats.showModal()
+    },
+    showPrestige(state: GameState) {
+      const gain = prestigeGain(state)
+      prestigeGainNote.textContent = gain > 0
+        ? `L’introduction rapporte ${gain} part${gain === 1 ? '' : 's'} : +${format(gain * 5)} % de recettes sur tous les contrats.`
+        : 'Il faut gagner davantage pour mériter de nouvelles parts.'
+      keepList.replaceChildren(
+        row('Succès et records de défis', 'Aucune perte de progression longue.', 'Conservé'),
+        row('Parts et statistiques cumulées', 'Elles alimentent le prochain calcul de parts.', 'Conservé'),
+      )
+      loseList.replaceChildren(
+        row('Solde, inventaire et améliorations', 'La carrière repart de zéro crédit.', 'Remis à zéro'),
+        row('Contrats et jalons d’ère', 'Garage → salle serveur → datacenter à refaire.', 'Remis à zéro'),
+      )
+      dialogs.prestige.showModal()
+    },
+    showOffline(seconds: number, earned: number) {
+      offlineText.textContent = `Pendant ${clock(seconds)} hors ligne, l’installation a servi du trafic et rapporté ${format(earned)} CR (production plafonnée et réduite).`
+      dialogs.offline.showModal()
+    },
+    showVictory(state: GameState) {
+      victoryText.textContent = `Objectif final atteint : ${format(state.traffic / scale)} requêtes servies, ${format(state.stats.earned)} CR gagnées à jamais et ${state.achievements.length} succès. La partie continue en mode infini.`
+      dialogs.victory.showModal()
+    },
+    showHud(def: Challenge) {
+      hudName.textContent = def.name
+      hudBriefing.textContent = def.briefing
+      hud.hidden = false
+    },
+    updateHud(elapsed: number, def: Challenge) {
+      const left = Math.max(0, def.timeLimit - elapsed)
+      hudTime.textContent = clock(left)
+      hudProgress.max = def.timeLimit
+      hudProgress.value = Math.min(elapsed, def.timeLimit)
+      hudTime.parentElement?.classList.toggle('is-warning', left <= 30)
+    },
+    hideHud() {
+      hud.hidden = true
+    },
+    closeAll() {
+      for (const dialog of Object.values(dialogs)) dialog.close()
+    },
+  }
+}

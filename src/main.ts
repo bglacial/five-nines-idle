@@ -2,11 +2,17 @@ import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
 import { achievements } from './content/achievements.ts'
+import { challenges } from './content/challenges.ts'
+import type { Challenge } from './content/challenges.ts'
 import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
 import { createClock } from './game/clock.ts'
-import { activate, buy, clickRequest, newGame, tick, toggleService } from './game/game.ts'
+import {
+  activate, buy, catchUp, clickRequest, doPrestige, economy, newGame, tick, toggleService, unlockAchievement,
+} from './game/game.ts'
 import type { GameState } from './game/game.ts'
-import { loadGame, saveGame } from './save.ts'
+import { loadGame, loadMuted, loadRecords, saveGame, saveMuted, saveRecords } from './save.ts'
+import { createDialogs } from './ui/dialogs.ts'
+import { createSound } from './ui/sound.ts'
 import { createView, element } from './ui/view.ts'
 
 const storage = {
@@ -14,28 +20,49 @@ const storage = {
   setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
 }
 
+type Run = { def: Challenge; state: GameState; elapsed: number; startedAt: number }
+
 function startGame(ownsSave: boolean) {
   const loaded = loadGame(storage)
-  let state = loaded.state
-  let latestSaved = state
+  let career = loaded.state
+  let state = career
+  let run: Run | null = null
+  let records = loadRecords(storage)
+  let muted = loadMuted(storage)
   let saveIssue = ownsSave ? loaded.issue : 'La partie est ouverte dans un autre onglet. Recharge cette page après l’avoir fermé pour pouvoir sauvegarder.'
   let refreshNeeded = false
   let lastSavedAt = performance.now()
+  const sound = createSound(() => muted)
   const resetButton = element<HTMLButtonElement>('reset-game')
   const resetNote = element('reset-note')
   const process = element<HTMLButtonElement>('process')
+  const soundButton = element<HTMLButtonElement>('btn-sound')
+  const prestigeEntry = element<HTMLDetailsElement>('prestige-entry')
   const view = createView(
     (id, pointer) => {
       const name = equipment[id]?.name ?? upgrades[id]?.name
-      return apply(buy(state, id), `Achat confirmé. ${name}.`, pointer)
+      const ok = apply(buy(state, id), `Achat confirmé. ${name}.`, pointer)
+      sound.play(ok ? 'buy' : 'error')
+      return ok
     },
     (id, pointer) => {
       const name = contracts[id]?.name
-      if (!state.contracts.includes(id)) return apply(activate(state, id), `Contrat activé. ${name}.`, pointer)
+      if (!state.contracts.includes(id)) {
+        const ok = apply(activate(state, id), `Contrat activé. ${name}.`, pointer)
+        sound.play(ok ? 'contract' : 'error')
+        return ok
+      }
       const action = state.pausedContracts.includes(id) ? 'repris' : 'suspendu'
-      return apply(toggleService(state, id), `Contrat ${action}. ${name}.`, pointer)
+      const ok = apply(toggleService(state, id), `Contrat ${action}. ${name}.`, pointer)
+      sound.play(ok ? 'contract' : 'error')
+      return ok
     },
   )
+  const dialogs = createDialogs({
+    onChallenge: startChallenge,
+    onAbandon: () => finishChallenge(false),
+    onPrestige: confirmPrestige,
+  })
 
   function showSaveStatus(error = false) {
     if (saveIssue) {
@@ -50,12 +77,11 @@ function startGame(ownsSave: boolean) {
   }
 
   function persist(now = performance.now()) {
-    if (saveIssue || state === latestSaved) return
+    if (saveIssue || run) return
 
+    const snapshot = { ...career, lastSeen: Date.now() }
     lastSavedAt = now
-    const stored = saveGame(storage, state)
-    if (stored) latestSaved = state
-    showSaveStatus(!stored)
+    showSaveStatus(!saveGame(storage, snapshot))
   }
 
   function celebrate(prev: GameState, next: GameState) {
@@ -69,6 +95,7 @@ function startGame(ownsSave: boolean) {
       if (fired) {
         view.toast(title, message)
         view.say(`${title}. ${message}`)
+        sound.play(next.victory ? 'victory' : 'milestone')
       }
     }
     const incident = next.incident
@@ -76,12 +103,17 @@ function startGame(ownsSave: boolean) {
       const definition = incidents[incident.id]!
       view.toast(definition.name, definition.message)
       view.say(`Incident. ${definition.name}. ${definition.message}`)
+      sound.play('incident')
     }
     for (const id of next.achievements) {
       if (prev.achievements.includes(id)) continue
       const achievement = achievements.find((entry) => entry.id === id)
-      if (achievement) view.toast(`Succès : ${achievement.name}`, achievement.hint)
+      if (achievement) {
+        view.toast(`Succès : ${achievement.name}`, achievement.hint)
+        sound.play('achievement')
+      }
     }
+    if (!prev.victory && next.victory) dialogs.showVictory(next)
   }
 
   function apply(next: GameState, message?: string, allowMotion = false) {
@@ -89,19 +121,28 @@ function startGame(ownsSave: boolean) {
 
     const previous = state
     state = next
+    if (run) run.state = next
+    else career = next
     celebrate(previous, next)
     view.render(state, allowMotion)
+    updatePrestigeEntry()
     if (message) view.say(message)
     persist()
     return true
   }
 
+  function updatePrestigeEntry() {
+    prestigeEntry.hidden = run !== null || !career.datacenterReady
+  }
+
   const clock = createClock(() => {
-    const previous = state
+    if (run) return
+    const previous = career
     const next = tick(state)
     const awarded = next.awardedContracts.length > state.awardedContracts.length
     if (next !== state) refreshNeeded = true
     celebrate(previous, next)
+    career = next
     state = next
     if (awarded) {
       view.say('Prime de contrat encaissée.')
@@ -109,8 +150,82 @@ function startGame(ownsSave: boolean) {
     }
   })
 
+  function startChallenge(id: string) {
+    const def = challenges.find((entry) => entry.id === id)
+    if (!def || run) return
+
+    run = { def, state: def.start(), elapsed: 0, startedAt: performance.now() }
+    state = run.state
+    clock.suspend()
+    dialogs.showHud(def)
+    updatePrestigeEntry()
+    sound.play('challenge')
+    view.render(state)
+    view.say(`Défi lancé. ${def.name}. ${def.briefing}`)
+  }
+
+  function finishChallenge(success: boolean) {
+    if (!run) return
+    const { def, state: played, elapsed } = run
+    run = null
+    const merged: GameState = { ...career, achievements: [...new Set([...career.achievements, ...played.achievements])] }
+    if (success) {
+      const best = records[def.id]
+      if (best === undefined || elapsed < best) {
+        records = { ...records, [def.id]: elapsed }
+        saveRecords(storage, records)
+      }
+      career = unlockAchievement(merged, 'challenge-1')
+      if (challenges.every((entry) => records[entry.id] !== undefined)) career = unlockAchievement(career, 'challenge-all')
+      sound.play('milestone')
+      view.toast('Défi réussi', `${def.name} bouclé en ${elapsed} s.`)
+      view.say(`Défi réussi. ${def.name} en ${elapsed} secondes.`)
+    } else {
+      career = merged
+      sound.play('error')
+      view.toast('Défi terminé', `${def.name} : retour à la carrière.`)
+      view.say(`Défi terminé. ${def.name} : retour à la carrière.`)
+    }
+    state = career
+    clock.suspend()
+    dialogs.hideHud()
+    updatePrestigeEntry()
+    view.render(state)
+    persist()
+  }
+
+  function confirmPrestige() {
+    const next = doPrestige(career)
+    if (next === career) {
+      sound.play('error')
+      view.say('Introduction impossible pour le moment.')
+      return
+    }
+    career = next
+    state = career
+    sound.play('milestone')
+    view.toast('Introduction en bourse', 'Nouvelle carrière lancée avec vos parts.')
+    view.say('Introduction en bourse confirmée. Nouvelle carrière.')
+    view.render(state)
+    updatePrestigeEntry()
+    persist()
+  }
+
   function refresh(now: number) {
-    clock.update(now)
+    if (run) {
+      const elapsed = Math.floor((now - run.startedAt) / 1000)
+      while (run.elapsed < elapsed) {
+        run.elapsed++
+        run.state = tick(run.state, () => 1)
+        state = run.state
+      }
+      refreshNeeded = true
+      dialogs.updateHud(run.elapsed, run.def)
+      if (run.def.succeeded(run.state, economy(run.state))) finishChallenge(true)
+      else if (run.elapsed >= run.def.timeLimit) finishChallenge(false)
+    } else {
+      clock.update(now)
+    }
     if (refreshNeeded) {
       refreshNeeded = false
       view.render(state)
@@ -122,21 +237,55 @@ function startGame(ownsSave: boolean) {
     const next = clickRequest(state)
     const gain = next.balance - state.balance
     apply(next)
+    sound.play(gain > 0 ? 'click' : 'error')
     if (event.detail > 0 && gain > 0) view.showRequestGain(gain)
   })
   resetButton.addEventListener('click', () => {
     if (ownsSave) saveIssue = undefined
-    state = newGame()
+    career = newGame()
+    state = career
+    run = null
     refreshNeeded = false
     lastSavedAt = performance.now()
     clock.reset()
     showSaveStatus()
     view.clearRequestGain()
+    dialogs.closeAll()
+    dialogs.hideHud()
+    updatePrestigeEntry()
     view.render(state)
     persist()
     element<HTMLDetailsElement>('reset-game').closest('details')?.removeAttribute('open')
     process.focus()
     view.say('Nouvelle partie démarrée.')
+  })
+
+  element('btn-challenges').addEventListener('click', () => {
+    sound.play('click')
+    dialogs.showChallenges(records)
+  })
+  element('btn-achievements').addEventListener('click', () => {
+    sound.play('click')
+    dialogs.showAchievements(career)
+  })
+  element('btn-stats').addEventListener('click', () => {
+    sound.play('click')
+    dialogs.showStats(career, records)
+  })
+  function renderSoundButton() {
+    soundButton.setAttribute('aria-pressed', String(!muted))
+    soundButton.textContent = muted ? 'Son coupé' : 'Son'
+  }
+  soundButton.addEventListener('click', () => {
+    muted = !muted
+    saveMuted(storage, muted)
+    renderSoundButton()
+    if (!muted) sound.play('click')
+  })
+  element('prestige-open').addEventListener('click', () => dialogs.showPrestige(career))
+  element('victory-prestige').addEventListener('click', () => {
+    dialogs.closeAll()
+    dialogs.showPrestige(career)
   })
 
   function updateVisibility() {
@@ -155,6 +304,19 @@ function startGame(ownsSave: boolean) {
     if (!document.hidden) refresh(performance.now())
   }, 250)
 
+  if (state.lastSeen !== null) {
+    const away = (Date.now() - state.lastSeen) / 1000
+    if (away >= 60) {
+      const caught = catchUp(state, away)
+      if (caught.earned > 0) {
+        state = unlockAchievement(caught.state, 'offline')
+        dialogs.showOffline(caught.seconds, caught.earned)
+      }
+    }
+  }
+
+  renderSoundButton()
+  updatePrestigeEntry()
   showSaveStatus()
   view.render(state)
   updateVisibility()

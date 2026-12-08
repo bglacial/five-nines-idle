@@ -134,6 +134,8 @@ test('les champs Horizons invalides ouvrent une session temporaire', () => {
     JSON.stringify({ ...base, achievements: ['inconnu'] }),
     JSON.stringify({ ...base, lastSeen: 'maintenant' }),
     JSON.stringify({ ...base, parts: 1.5 }),
+    JSON.stringify({ ...base, daily: { date: 'hier', served: 1, done: false } }),
+    JSON.stringify({ ...base, talents: { inconnu: 1 } }),
   ]) {
     const storage = memory(raw)
     const { state, issue } = loadGame(storage)

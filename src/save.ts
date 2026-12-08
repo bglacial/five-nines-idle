@@ -92,6 +92,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     difficulty,
     sparks,
     talents: talentLevels,
+    daily,
   } = data
   if (
     (aiReady !== undefined && typeof aiReady !== 'boolean') ||
@@ -103,7 +104,8 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     (earned !== undefined && !isKnownList(earned, achievementIds)) ||
     (difficulty !== undefined && (typeof difficulty !== 'string' || !Object.hasOwn(difficulties, difficulty))) ||
     (sparks !== undefined && !isCounter(sparks)) ||
-    (talentLevels !== undefined && !validTalents(talentLevels))
+    (talentLevels !== undefined && !validTalents(talentLevels)) ||
+    (daily !== undefined && daily !== null && !validDaily(daily))
   )
     return undefined
   if (incident !== undefined && incident !== null) {
@@ -152,7 +154,18 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     difficulty: (difficulty as Difficulty | undefined) ?? base.difficulty,
     sparks: sparks ?? base.sparks,
     talents: validTalents(talentLevels) ? talentLevels : base.talents,
+    daily: validDaily(daily) ? daily : base.daily,
   }
+}
+
+function validDaily(value: unknown): value is { date: string; served: number; done: boolean } {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.date) &&
+    isCounter(value.served) &&
+    typeof value.done === 'boolean'
+  )
 }
 
 function validTalents(value: unknown): value is Record<string, number> {

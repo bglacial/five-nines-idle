@@ -1,8 +1,8 @@
-import { contracts, equipment, tuning, upgrades } from './content/catalog.ts'
+import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
 import { newGame, serviceScale } from './game/game.ts'
 import type { GameState } from './game/game.ts'
 
-const schemaVersion = 2
+const schemaVersion = 3
 export const saveKey = 'racktopia.save'
 
 type SaveStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -34,7 +34,7 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
     counts[id] = quantity
   }
   const legacy = { balance, traffic, inventory: counts, upgrades: bought, contracts: active, roomReady }
-  if (data.schemaVersion === 1) return { ...newGame(), ...legacy }
+  if (data.schemaVersion === 1) return withHorizons({ ...newGame(), ...legacy }, data)
 
   const { datacenterReady, pausedContracts, awardedContracts, serviceHistory } = data
   if (typeof datacenterReady !== 'boolean' || !isKnownList(pausedContracts, contracts) || !isRecord(serviceHistory)
@@ -48,7 +48,34 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
       || !samples.every((sample) => isCounter(sample) && sample <= serviceScale)) return undefined
     windows[id] = samples
   }
-  return { ...newGame(), ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows }
+  return withHorizons({ ...newGame(), ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows }, data)
+}
+
+function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
+  const { aiReady, victory, parts, incident, incidentCooldown, stats } = data
+  if ((aiReady !== undefined && typeof aiReady !== 'boolean')
+    || (victory !== undefined && typeof victory !== 'boolean')
+    || (parts !== undefined && !isCounter(parts))
+    || (incidentCooldown !== undefined && !isCounter(incidentCooldown))) return undefined
+  if (incident !== undefined && incident !== null) {
+    if (!isRecord(incident) || typeof incident.id !== 'string' || !Object.hasOwn(incidents, incident.id)
+      || !isCounter(incident.left) || incident.left === 0) return undefined
+  }
+  let counter: GameState['stats'] | undefined
+  if (stats !== undefined) {
+    if (!isRecord(stats) || !isCounter(stats.clicks) || !isCounter(stats.earned)
+      || !isCounter(stats.seconds) || !isCounter(stats.incidents)) return undefined
+    counter = { clicks: stats.clicks, earned: stats.earned, seconds: stats.seconds, incidents: stats.incidents }
+  }
+  return {
+    ...base,
+    aiReady: aiReady ?? base.aiReady,
+    victory: victory ?? base.victory,
+    parts: parts ?? base.parts,
+    incident: incident === null || incident === undefined ? null : { id: (incident as { id: string }).id, left: (incident as { left: number }).left },
+    incidentCooldown: incidentCooldown ?? base.incidentCooldown,
+    stats: counter ?? base.stats,
+  }
 }
 
 export function loadGame(storage: SaveStorage): { state: GameState; issue?: string } {
@@ -63,7 +90,7 @@ export function loadGame(storage: SaveStorage): { state: GameState; issue?: stri
   try {
     const data: unknown = JSON.parse(saved)
     if (isRecord(data)) {
-      if (data.schemaVersion === 1 || data.schemaVersion === schemaVersion) {
+      if (data.schemaVersion === 1 || data.schemaVersion === 2 || data.schemaVersion === schemaVersion) {
         const state = parseState(data)
         if (state) return { state }
       } else if (isCounter(data.schemaVersion)) {

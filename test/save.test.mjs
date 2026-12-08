@@ -16,7 +16,7 @@ test('absence de sauvegarde et restauration d’une partie active', () => {
   assert.deepEqual(loadGame(storage), { state: newGame() })
   const state = { ...newGame(), balance: 35_020, traffic: 12_550_500, inventory: { pc: 6, rack: 1, fan: 2 }, upgrades: ['cpu'], contracts: ['blog', 'shop'], roomReady: true }
   assert.equal(saveGame(storage, state), true)
-  assert.equal(JSON.parse(storage.getItem(saveKey)).schemaVersion, 2)
+  assert.equal(JSON.parse(storage.getItem(saveKey)).schemaVersion, 3)
   assert.deepEqual(loadGame(storage), { state })
 })
 
@@ -45,7 +45,7 @@ test('une salle vidéo en version 1 conserve sa progression et peut reprendre le
   assert.equal(economy(state).served, 50)
 
   state = buy(activate(state, 'backup'), 'uplink')
-  state = tick(toggleService(activate(state, 'live'), 'live'))
+  state = tick(toggleService(activate(state, 'live'), 'live'), () => 1)
   assert.equal(state.serviceHistory.backup.length, 1)
   assert.deepEqual(state.pausedContracts, ['live'])
   assert.equal(saveGame(storage, state), true)

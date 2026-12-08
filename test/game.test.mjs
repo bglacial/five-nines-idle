@@ -14,12 +14,12 @@ test('le clic finance le premier PC, le contrat met la production en route', () 
   assert.equal(state.inventory.pc, 1)
   assert.equal(state.balance, 0)
   assert.equal(getOffer(state, 'pc').price, 60)
-  assert.equal(tick(state).balance, 0)
+  assert.equal(tick(state, () => 1).balance, 0)
   state = activate(state, 'blog')
   assert.equal(activate(state, 'blog'), state)
   assert.equal(economy(state).profit, 1.2)
-  assert.equal(tick(state).balance, 1_200)
-  assert.equal(tick(state).traffic, 2_000)
+  assert.equal(tick(state, () => 1).balance, 1_200)
+  assert.equal(tick(state, () => 1).traffic, 2_000)
 })
 
 test('la demande plafonne le revenu et la ventilation restaure la capacité', () => {
@@ -37,8 +37,8 @@ test('la demande plafonne le revenu et la ventilation restaure la capacité', ()
 test('le déficit est signé, le solde est borné et le clic reste utilisable', () => {
   const state = { ...newGame(), balance: 400, inventory: { pc: 1 }, upgrades: ['click'] }
   assert.equal(economy(state).profit, -0.8)
-  assert.equal(tick(state).balance, 0)
-  assert.equal(clickRequest(tick(state)).balance, 2_000)
+  assert.equal(tick(state, () => 1).balance, 0)
+  assert.equal(clickRequest(tick(state, () => 1)).balance, 2_000)
 })
 
 test('le jalon exige un rack, les contrats, la demande servie et un profit positif', () => {
@@ -49,7 +49,7 @@ test('le jalon exige un rack, les contrats, la demande servie et un profit posit
   const ready = buy(hot, 'fan')
   assert.equal(ready.roomReady, true)
   assert.equal(economy(ready).served, economy(ready).demand)
-  assert.equal(tick({ ...ready, inventory: { ...ready.inventory, fan: 0 } }).roomReady, true)
+  assert.equal(tick({ ...ready, inventory: { ...ready.inventory, fan: 0 } }, () => 1).roomReady, true)
 })
 
 test('la certification déverrouille le nouveau matériel et le troisième contrat', () => {
@@ -90,7 +90,7 @@ test('le réseau répartit le débit au prorata et le contrat sort de pénalité
   assert.deepEqual(saturated.services.map(({ delivered }) => delivered), [3.125, 8.125, 20, 18.75])
   assert.equal(saturated.services.find(({ id }) => id === 'backup').revenue, 23.4375)
 
-  for (let i = 0; i < 60; i++) state = tick(state)
+  for (let i = 0; i < 60; i++) state = tick(state, () => 1)
   const paused = toggleService(state, 'backup')
   assert.equal(economy(paused).demand, 50)
   assert.equal(economy(paused).penalties, 0)
@@ -99,14 +99,14 @@ test('le réseau répartit le débit au prorata et le contrat sort de pénalité
 
   state = buy(state, 'uplink')
   assert.equal(economy(state).served, 80)
-  for (let i = 0; i < 51; i++) state = tick(state)
+  for (let i = 0; i < 51; i++) state = tick(state, () => 1)
   assert.equal(economy(state).penalties, 22)
-  const recovered = tick(state)
+  const recovered = tick(state, () => 1)
   assert.equal(economy(recovered).penalties, 0)
   assert.equal(recovered.serviceHistory.backup.length, 60)
   assert.deepEqual(recovered.awardedContracts, ['backup'])
   assert.equal(recovered.balance - state.balance, (economy(recovered).profit + 5_000) * scale)
-  assert.equal(tick(recovered).balance - recovered.balance, economy(recovered).profit * scale)
+  assert.equal(tick(recovered, () => 1).balance - recovered.balance, economy(recovered).profit * scale)
 })
 
 test('la capacité d’inférence sert les contrats IA et les parts majorent les recettes', () => {
@@ -153,14 +153,14 @@ test('les jalons Empire de l’IA et Cloud orbital se déclenchent une seule foi
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments', 'chatbot', 'generative'],
   }
   const gated = { ...base, datacenterReady: false }
-  assert.equal(tick(gated).aiReady, false)
+  assert.equal(tick(gated, () => 1).aiReady, false)
 
-  const certified = tick(base)
+  const certified = tick(base, () => 1)
   assert.equal(certified.aiReady, true)
   const milli = (value) => Math.round(value * scale)
   const profit = milli(economy(certified).profit)
   assert.equal(certified.balance - base.balance, profit + 50_000 * scale)
-  const again = tick(certified)
+  const again = tick(certified, () => 1)
   assert.equal(again.aiReady, true)
   assert.equal(again.balance - certified.balance, profit)
 
@@ -170,10 +170,40 @@ test('les jalons Empire de l’IA et Cloud orbital se déclenchent une seule foi
     contracts: [...certified.contracts, 'deepspace'],
   }
   assert.equal(economy(orbital).served, 480)
-  const crowned = tick(orbital)
+  const crowned = tick(orbital, () => 1)
   assert.equal(crowned.victory, true)
   assert.equal(crowned.balance - orbital.balance, milli(economy(crowned).profit) + 100_000 * scale)
-  assert.equal(tick(crowned).victory, true)
+  assert.equal(tick(crowned, () => 1).victory, true)
+})
+
+test('les incidents modifient l’économie, se déclenchent via le RNG et se replient', () => {
+  const state = { ...newGame(), balance: 10_000 * scale, inventory: { pc: 1 }, contracts: ['blog', 'shop'] }
+  assert.equal(economy(state).effective, 2)
+  assert.equal(tick(state, () => 1).incident, null)
+
+  const hot = tick(state, () => 0)
+  assert.equal(hot.incident?.id, 'panne')
+  assert.equal(hot.stats.incidents, 1)
+  const affected = economy(hot)
+  assert.ok(Math.abs(affected.effective - 1.4) < 1e-9)
+  assert.equal(affected.served, 1.4)
+
+  let ended = hot
+  for (let i = 0; i < 25; i++) ended = tick(ended, () => 1)
+  assert.equal(ended.incident, null)
+  assert.equal(ended.incidentCooldown, 45)
+  const blocked = tick(ended, () => 0)
+  assert.equal(blocked.incident, null)
+  assert.equal(blocked.stats.incidents, 1)
+
+  const canicule = { ...newGame(), inventory: { pc: 4 }, contracts: ['blog', 'shop'] }
+  assert.ok(Math.abs(economy(canicule).effective - 20 / 3) < 1e-9)
+  const cooled = economy({ ...canicule, incident: { id: 'canicule', left: 10 } })
+  assert.ok(Math.abs(cooled.effective - 8 * 2.6 / 4.8) < 1e-9)
+  const surge = economy({ ...state, incident: { id: 'surge', left: 10 } })
+  assert.ok(Math.abs(surge.electricity - 0.8 * 1.6) < 1e-9)
+  const pic = economy({ ...state, incident: { id: 'pic', left: 10 } })
+  assert.ok(Math.abs(pic.demand - 18 * 1.3) < 1e-9)
 })
 
 test('la certification Datacenter exige trois fenêtres conformes et verse une seule prime', () => {
@@ -183,15 +213,15 @@ test('la certification Datacenter exige trois fenêtres conformes et verse une s
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
   }
   assert.equal(economy(state).served, 180)
-  for (let i = 0; i < 59; i++) state = tick(state)
+  for (let i = 0; i < 59; i++) state = tick(state, () => 1)
   assert.equal(state.datacenterReady, false)
-  assert.equal(tick(toggleService(state, 'payments')).datacenterReady, false)
-  const certified = tick(state)
+  assert.equal(tick(toggleService(state, 'payments'), () => 1).datacenterReady, false)
+  const certified = tick(state, () => 1)
   const bonus = 5_000 + 9_000 + 14_000 + 20_000
   const profit = economy(certified).profit * scale
   assert.equal(certified.datacenterReady, true)
   assert.equal(certified.balance - state.balance, profit + bonus * scale)
-  assert.equal(tick(certified).balance - certified.balance, profit)
+  assert.equal(tick(certified, () => 1).balance - certified.balance, profit)
   assert.ok(toggleService(certified, 'backup').datacenterReady)
 })
 
@@ -229,7 +259,7 @@ for (const [name, path] of Object.entries(paths)) {
         certifiedAt = seconds
         break
       }
-      state = tick(state)
+      state = tick(state, () => 1)
     }
     assert.ok(certifiedAt, 'Salle serveur non certifiée dans la fenêtre cible')
 
@@ -238,7 +268,7 @@ for (const [name, path] of Object.entries(paths)) {
     let extensionSeconds = 0
     function step() {
       assert.ok(++extensionSeconds <= 1_500, 'La progression après certification dépasse 25 min')
-      state = tick(state)
+      state = tick(state, () => 1)
     }
     function equip(ids) {
       for (const id of ids) {

@@ -1,6 +1,6 @@
-import { contracts, equipment, tuning, upgrades } from '../content/catalog.ts'
+import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
-import { certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale } from '../game/game.ts'
+import { aiConditions, certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale } from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
 
 const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
@@ -17,6 +17,7 @@ const fields = Object.fromEntries([
   'room-step', 'room-title', 'objective', 'progress-label', 'progress-value', 'room-state-text',
   'capacity', 'served', 'demand', 'profit', 'balance', 'click-gain', 'diagnostic', 'thermal-status-text',
   'heat-reading', 'electricity', 'save-label', 'save-note', 'announcement', 'bandwidth', 'milestone-text',
+  'incident-text', 'inference-reading-text',
 ].map((id) => [id, element(id)]))
 
 function set(id: string, text: string) {
@@ -102,6 +103,12 @@ function row(name: string, id: string, effect: string, icon: string, action: (po
 const scene = element('scene')
 const milestone = element('milestone')
 const props = element('scene-objects')
+const incidentBanner = element('incident-banner')
+const inferenceReading = element('inference-reading')
+const inferenceMeter = element<HTMLMeterElement>('inference-meter')
+const ribbon = element('era-ribbon')
+const ribbonSteps = [...ribbon.children] as HTMLElement[]
+const toasts = element('toasts')
 const thermalStatus = element('thermal-status')
 const roomState = element('room-state')
 const progress = element<HTMLProgressElement>('progress-bar')
@@ -114,11 +121,24 @@ const requestGain = element('request-gain')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const roomAnimation = { duration: 260, easing: getComputedStyle(scene).getPropertyValue('--ease-out').trim() }
 
+const eraTitles = ['Le garage', 'La salle serveur', 'Le datacenter', 'L’Empire de l’IA', 'Le cloud orbital'] as const
+const milestoneTitles = ['Salle serveur opérationnelle', 'Datacenter certifié', 'Empire de l’IA certifié', 'Cloud orbital opérationnel'] as const
+
 const stations = [
-  { id: 'pc', label: 'PC', icon: 'pc', visible: 3 },
-  { id: 'rack', label: 'Rack', icon: 'rack', visible: 2 },
-  { id: 'fan', label: 'Ventilation', icon: 'fan', visible: 2 },
+  { id: 'pc', label: 'PC', icon: 'pc', visible: 3, era: 0 },
+  { id: 'rack', label: 'Rack', icon: 'rack', visible: 2, era: 0 },
+  { id: 'fan', label: 'Ventilation', icon: 'fan', visible: 2, era: 0 },
+  { id: 'gpu-cluster', label: 'Grappe GPU', icon: 'gpu', visible: 2, era: 2 },
+  { id: 'orbital-module', label: 'Module orbital', icon: 'orbital', visible: 1, era: 3 },
 ] as const
+
+function eraStep(state: GameState) {
+  return Number(state.roomReady) + Number(state.datacenterReady) + Number(state.aiReady) + Number(state.victory)
+}
+
+function artLevel(state: GameState) {
+  return state.victory ? 3 : state.aiReady ? 2 : state.roomReady ? 1 : 0
+}
 
 function progressTo(label: string, amount: number, total: number, unit = '') {
   set('progress-label', label)
@@ -149,6 +169,30 @@ function renderDatacenterObjective(state: GameState, stats: ReturnType<typeof ec
 }
 
 function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
+  if (state.victory) {
+    set('objective', 'Cloud orbital opérationnel. Continue l’optimisation ou relance une carrière en bourse depuis le pied de page.')
+    progressTo('Débit servi', stats.served, stats.demand, ' req/s')
+    return
+  }
+  if (state.aiReady) {
+    const rule = missingRequirement(state, contracts.deepspace?.requirements)
+    set('objective', rule
+      ? 'Prépare les 480 req/s : capacité, liaison laser et refroidissement.'
+      : 'Signe Réseau interplanétaire et sers toute la demande.')
+    progressTo('Débit servi', stats.served, stats.demand, ' req/s')
+    return
+  }
+  if (state.datacenterReady) {
+    const conditions = aiConditions(state, stats)
+    const ready = Object.values(conditions).filter(Boolean).length
+    let objective = `Installe ${tuning.aiQuantity} ${equipment[tuning.aiEquipment]!.name}s.`
+    if (conditions.clusters) objective = `Signe ${tuning.aiContracts.map((id) => contracts[id]!.name).join(' et ')}.`
+    if (conditions.clusters && conditions.contracts) objective = 'Sers toute la demande d’inférence.'
+    if (conditions.clusters && conditions.contracts && conditions.served) objective = 'Garde un profit positif pour valider l’ère.'
+    set('objective', objective)
+    progressTo('Conditions de l’ère IA', ready, 4)
+    return
+  }
   if (state.roomReady) {
     if (!state.contracts.includes('video')) {
       set('objective', `Active le contrat ${contracts.video!.name} pour développer la salle.`)
@@ -185,8 +229,11 @@ function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
   }
 }
 
-function renderDiagnostic(stats: ReturnType<typeof economy>) {
+function renderDiagnostic(state: GameState, stats: ReturnType<typeof economy>) {
   const messages = []
+  const incident = state.incident ? incidents[state.incident.id] : undefined
+  if (incident) messages.push(`${incident.name} : ${incident.message}`)
+  if (stats.inferenceDemand > stats.inferenceServed) messages.push('Capacité d’inférence insuffisante. Ajoute une grappe GPU.')
   if (stats.capacity === 0) messages.push('Installe un PC pour automatiser le traitement.')
   if (stats.demand === 0 && stats.capacity > 0) messages.push('Active un contrat pour générer de la demande.')
   if (stats.heat > stats.cooling) {
@@ -263,7 +310,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
     })
     return { ...station, count, machines }
   })
-  let roomReady: boolean | undefined
+  let lastStep: number | undefined
   let earned = 0
   let gainTimeout: number | undefined
 
@@ -276,9 +323,26 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
     render(state: GameState, allowMotion = false) {
       const stats = economy(state)
       renderObjective(state, stats)
-      renderDiagnostic(stats)
+      renderDiagnostic(state, stats)
       networkReading.hidden = networkSection.hidden = proSection.hidden = !state.roomReady
-      set('milestone-text', state.datacenterReady ? 'Datacenter certifié' : 'Salle serveur opérationnelle')
+      const step = eraStep(state)
+      ribbonSteps.forEach((li, index) => {
+        li.classList.toggle('is-done', index < step)
+        if (index === step) li.setAttribute('aria-current', 'step')
+        else li.removeAttribute('aria-current')
+      })
+      const incident = state.incident ? incidents[state.incident.id] : undefined
+      incidentBanner.hidden = !incident
+      if (incident && state.incident) {
+        set('incident-text', `${incident.name} · ${incident.message} · ${state.incident.left} s`)
+      }
+      inferenceReading.hidden = stats.inferenceDemand === 0 && !state.aiReady
+      set('inference-reading-text', `${format(stats.inferenceServed)} / ${format(stats.inferenceDemand)} req/s`)
+      inferenceMeter.max = Math.max(stats.inferenceDemand, 1)
+      inferenceMeter.value = stats.inferenceServed
+      inferenceMeter.classList.toggle('is-warning', stats.inferenceServed < stats.inferenceDemand)
+      set('milestone-text', state.victory ? milestoneTitles[3]! : state.aiReady ? milestoneTitles[2]!
+        : state.datacenterReady ? milestoneTitles[1]! : milestoneTitles[0]!)
       set('balance', format(Math.floor(state.balance / scale)))
       set('click-gain', `+${credits(stats.manual)}`)
       element('click-gain').setAttribute('aria-label', `${format(stats.manual)} crédit${stats.manual === 1 ? '' : 's'} par clic`)
@@ -324,11 +388,12 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
           }
         }
       }
-      for (const { id, count, machines } of stationViews) {
+      const level = artLevel(state)
+      for (const { id, count, machines, era } of stationViews) {
         const quantity = state.inventory[id] ?? 0
         if (count.textContent !== format(quantity)) count.textContent = format(quantity)
         machines.forEach((machine, index) => {
-          const visible = index < quantity && !state.roomReady
+          const visible = index < quantity && (era === 0 ? level === 0 : level >= era)
           if (machine.hidden === !visible) return
           machine.hidden = !visible
           if (visible && allowMotion) {
@@ -339,22 +404,39 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
           }
         })
       }
-      if (roomReady !== state.roomReady) {
-        const firstUnlock = roomReady === false && state.roomReady
-        roomReady = state.roomReady
-        scene.classList.toggle('is-transitioning', firstUnlock && allowMotion)
-        scene.classList.toggle('is-certified', roomReady)
-        milestone.hidden = !roomReady
-        set('room-title', roomReady ? 'La salle serveur' : 'Le garage')
-        set('room-step', roomReady ? 'Salle serveur activée' : 'Du garage à la salle serveur')
-        document.title = roomReady ? 'Racktopia · La salle serveur' : 'Racktopia · Le garage'
-        if (firstUnlock && allowMotion) {
+      scene.classList.toggle('is-certified', state.roomReady)
+      scene.classList.toggle('is-ai', state.aiReady)
+      scene.classList.toggle('is-orbital', state.victory)
+      if (lastStep !== step) {
+        const advanced = lastStep !== undefined && step > lastStep
+        lastStep = step
+        scene.classList.toggle('is-transitioning', advanced && allowMotion)
+        milestone.hidden = step === 0
+        set('room-title', eraTitles[step]!)
+        set('room-step', eraTitles[step]!)
+        document.title = `Racktopia · ${eraTitles[step]}`
+        if (advanced && allowMotion) {
           milestone.animate([
             { opacity: 0, transform: reducedMotion.matches ? 'none' : 'translateY(25%) scale(0.96)' },
             { opacity: 1, transform: 'none' },
           ], roomAnimation)
         }
       }
+    },
+    toast(title: string, message: string) {
+      const node = document.createElement('div')
+      node.className = 'toast'
+      const strong = document.createElement('strong')
+      strong.textContent = title
+      const body = document.createElement('span')
+      body.textContent = message
+      node.append(strong, body)
+      toasts.append(node)
+      if (!reducedMotion.matches) {
+        node.animate([{ opacity: 0, translate: '0 40%' }, { opacity: 1, translate: 'none' }], roomAnimation)
+      }
+      window.setTimeout(() => node.remove(), 4_600)
+      while (toasts.children.length > 4) toasts.firstElementChild?.remove()
     },
     showRequestGain(gain: number) {
       earned += gain

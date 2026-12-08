@@ -1,7 +1,8 @@
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
-import { contracts, equipment, upgrades } from './content/catalog.ts'
+import { achievements } from './content/achievements.ts'
+import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
 import { createClock } from './game/clock.ts'
 import { activate, buy, clickRequest, newGame, tick, toggleService } from './game/game.ts'
 import type { GameState } from './game/game.ts'
@@ -57,25 +58,53 @@ function startGame(ownsSave: boolean) {
     showSaveStatus(!stored)
   }
 
+  function celebrate(prev: GameState, next: GameState) {
+    const milestones: Array<[boolean, string, string]> = [
+      [!prev.roomReady && next.roomReady, 'Salle serveur opérationnelle', 'Demande servie, profit positif, installation stable.'],
+      [!prev.datacenterReady && next.datacenterReady, 'Datacenter certifié', `Prime de ${tuning.datacenterReward.toLocaleString('fr-FR')} CR encaissée.`],
+      [!prev.aiReady && next.aiReady, 'Empire de l’IA certifié', `Prime de ${tuning.aiReward.toLocaleString('fr-FR')} CR encaissée.`],
+      [!prev.victory && next.victory, 'Cloud orbital opérationnel', 'Objectif final atteint. La partie continue.'],
+    ]
+    for (const [fired, title, message] of milestones) {
+      if (fired) {
+        view.toast(title, message)
+        view.say(`${title}. ${message}`)
+      }
+    }
+    const incident = next.incident
+    if (incident && (!prev.incident || prev.incident.id !== incident.id)) {
+      const definition = incidents[incident.id]!
+      view.toast(definition.name, definition.message)
+      view.say(`Incident. ${definition.name}. ${definition.message}`)
+    }
+    for (const id of next.achievements) {
+      if (prev.achievements.includes(id)) continue
+      const achievement = achievements.find((entry) => entry.id === id)
+      if (achievement) view.toast(`Succès : ${achievement.name}`, achievement.hint)
+    }
+  }
+
   function apply(next: GameState, message?: string, allowMotion = false) {
     if (next === state) return false
 
-    const unlocked = !state.roomReady && next.roomReady
+    const previous = state
     state = next
+    celebrate(previous, next)
     view.render(state, allowMotion)
-    if (unlocked || message) view.say(unlocked ? 'Salle serveur opérationnelle.' : message!)
+    if (message) view.say(message)
     persist()
     return true
   }
 
   const clock = createClock(() => {
+    const previous = state
     const next = tick(state)
-    const certified = next.datacenterReady && !state.datacenterReady
     const awarded = next.awardedContracts.length > state.awardedContracts.length
     if (next !== state) refreshNeeded = true
+    celebrate(previous, next)
     state = next
-    if (certified || awarded) {
-      view.say(certified ? 'Datacenter certifié. Prime encaissée.' : 'Prime de contrat encaissée.')
+    if (awarded) {
+      view.say('Prime de contrat encaissée.')
       persist()
     }
   })

@@ -26,6 +26,13 @@
           <span class="room-step" id="room-step">Garage <span aria-hidden="true">/</span> Salle serveur</span>
           <h1 id="room-title">Le garage</h1>
           <p id="objective">Traite des requêtes pour financer ton premier PC.</p>
+          <ol class="era-ribbon" id="era-ribbon" aria-label="Progression des ères">
+            <li>Garage</li>
+            <li>Salle serveur</li>
+            <li>Datacenter</li>
+            <li>Empire de l’IA</li>
+            <li>Cloud orbital</li>
+          </ol>
         </div>
         <div class="objective-progress" id="objective-progress">
           <div><span id="progress-label">Premier PC</span><strong id="progress-value">0 / 30 CR</strong></div>
@@ -38,6 +45,9 @@
           <section class="scene" id="scene" aria-label="Vue de l’installation">
             <img id="garage-art" class="room-art" src="/src/assets/garage.webp" alt="" fetchpriority="high" width="1672" height="941">
             <img id="server-art" class="room-art server-art" src="/src/assets/salle-serveur.webp" alt="" width="1672" height="941">
+            <img id="ai-art" class="room-art ai-art" src="/src/assets/ai-hall.svg" alt="" width="1672" height="941">
+            <img id="orbital-art" class="room-art orbital-art" src="/src/assets/orbital-hall.svg" alt="" width="1672" height="941">
+            <div class="incident-banner" id="incident-banner" hidden><span class="status-light" aria-hidden="true"></span><span id="incident-text"></span></div>
             <div class="scene-grid" aria-hidden="true"></div>
             <div class="scene-objects" id="scene-objects" aria-hidden="true"></div>
             <div class="room-state" id="room-state"><span class="status-light" aria-hidden="true"></span><span id="room-state-text">En veille</span></div>
@@ -68,6 +78,10 @@
             <div id="network-reading" class="network-reading" hidden>
               <div><label for="network-meter">Réseau</label><span id="bandwidth">0 / 50 req/s</span></div>
               <meter id="network-meter" min="0" max="50" value="0" aria-describedby="bandwidth"></meter>
+            </div>
+            <div id="inference-reading" class="network-reading" hidden>
+              <div><label for="inference-meter">Inférence</label><span id="inference-reading-text">0 / 0 req/s</span></div>
+              <meter id="inference-meter" min="0" max="10" value="0" aria-describedby="inference-reading-text"></meter>
             </div>
           </section>
         </div>
@@ -121,6 +135,7 @@
           </div>
         </details>
       </footer>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
       <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>
       <noscript><p>Active JavaScript pour jouer à Racktopia.</p></noscript>
     </main>

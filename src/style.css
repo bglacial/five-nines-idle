@@ -189,6 +189,60 @@ meter.is-warning::-moz-meter-bar { background: var(--warning); }
 .milestone { bottom: .75rem; left: .75rem; color: var(--accent); font-weight: 650; }
 .milestone span { margin-inline-end: .35rem; }
 
+.era-ribbon { display: flex; flex-wrap: wrap; gap: .35rem; margin: .8rem 0 0; padding: 0; list-style: none; }
+.era-ribbon li {
+  padding: .3rem .6rem;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font: 600 .72rem/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.era-ribbon li.is-done { color: var(--text); border-color: var(--accent); }
+.era-ribbon li[aria-current='step'] { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+
+.ai-art, .orbital-art { opacity: 0; }
+.room-art { transition: opacity 420ms var(--ease-out); }
+.is-ai .ai-art { opacity: 1; }
+.is-orbital .orbital-art { opacity: 1; }
+
+.incident-banner {
+  position: absolute;
+  top: .75rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: min(92%, 36rem);
+  padding: .45rem .7rem;
+  border: 1px solid var(--warning);
+  background: oklch(0.18 0.027 260 / .96);
+  color: var(--warning);
+  font-size: .78rem;
+}
+
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 6;
+  display: grid;
+  gap: .5rem;
+  max-width: min(23rem, calc(100vw - 2rem));
+}
+.toast {
+  display: grid;
+  gap: .15rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  background: oklch(0.2 0.03 262 / .97);
+  font-size: .8rem;
+}
+.toast strong { color: var(--accent); font: 650 .82rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .06em; }
+
 .machine {
   position: absolute;
   display: block;
@@ -205,6 +259,11 @@ meter.is-warning::-moz-meter-bar { background: var(--warning); }
 .machine--fan { width: 5.5cqi; aspect-ratio: 72 / 76; background-image: url('./assets/fan.svg'); }
 .machine--fan-1 { left: 73%; top: 27%; }
 .machine--fan-2 { left: 79%; top: 31%; }
+.machine--gpu-cluster { width: 7cqi; aspect-ratio: 96 / 64; background-image: url('./assets/gpu.svg'); }
+.machine--gpu-cluster-1 { left: 30%; top: 46%; }
+.machine--gpu-cluster-2 { left: 40%; top: 38%; }
+.machine--orbital-module { width: 8cqi; aspect-ratio: 76 / 128; background-image: url('./assets/orbital.svg'); }
+.machine--orbital-module-1 { left: 58%; top: 30%; }
 
 .telemetry, .systems { border: 1px solid var(--line); background: var(--panel); }
 .telemetry dl { display: grid; grid-template-columns: 1fr 1.18fr 1fr; }
@@ -326,12 +385,14 @@ meter.is-warning::-moz-meter-bar { background: var(--warning); }
 }
 .icon { position: relative; display: inline-block; width: 1em; height: 1em; flex: none; }
 .icon::before, .icon::after { content: ''; position: absolute; }
-.icon--pc, .icon--rack, .icon--fan { background: center / contain no-repeat; }
+.icon--pc, .icon--rack, .icon--fan, .icon--gpu, .icon--orbital { background: center / contain no-repeat; }
 .icon--pc { background-image: url('./assets/pc.svg'); }
 .icon--rack { background-image: url('./assets/rack.svg'); }
 .icon--fan { background-image: url('./assets/fan.svg'); }
-.icon-chip :is(.icon--pc, .icon--rack, .icon--fan) { font-size: 1.65rem; }
-.scene-inventory :is(.icon--pc, .icon--rack, .icon--fan) { font-size: 1rem; }
+.icon--gpu { background-image: url('./assets/gpu.svg'); }
+.icon--orbital { background-image: url('./assets/orbital.svg'); }
+.icon-chip :is(.icon--pc, .icon--rack, .icon--fan, .icon--gpu, .icon--orbital) { font-size: 1.65rem; }
+.scene-inventory :is(.icon--pc, .icon--rack, .icon--fan, .icon--gpu, .icon--orbital) { font-size: 1rem; }
 .icon--click::before {
   inset: -.01em 0 0;
   background: currentColor;

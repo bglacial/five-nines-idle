@@ -11,7 +11,7 @@ const axeSource = readFileSync(join(process.cwd(), 'node_modules/axe-core/axe.mi
 
 const chrome = spawn(CHROME, [
   '--headless=new', '--disable-gpu', '--no-sandbox', `--remote-debugging-port=${PORT}`,
-  '--user-data-dir=/tmp/rack-a11y', '--window-size=1440,1000', 'about:blank',
+  `--user-data-dir=/tmp/rack-a11y-${Date.now()}`, '--window-size=1440,1000', 'about:blank',
 ], { stdio: 'ignore' })
 
 async function target() {
@@ -67,7 +67,7 @@ for (const [name, action] of states) {
     await evaluate(action)
     await sleep(400)
   }
-  const report = await evaluate(`axe.run().then((r) => JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }))))`)
+  const report = await evaluate(`axe.run().then((r) => JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))))`)
   const violations = JSON.parse(report ?? '[]')
   const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   console.log(`${name}: ${violations.length} violation(s)${serious.length ? ` — sérieuses: ${JSON.stringify(serious)}` : ''}`)

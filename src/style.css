@@ -243,11 +243,12 @@ dialog h3 {
   min-height: 0;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--line) !important;
-  opacity: 0.62;
 }
 .achievement-grid .offer.is-done {
-  opacity: 1;
   border-color: var(--accent) !important;
+}
+.achievement-grid .offer:not(.is-done) .offer-name {
+  color: var(--muted);
 }
 .achievement-grid .offer-name {
   font-size: 0.84rem;

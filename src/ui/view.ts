@@ -519,7 +519,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
         if (!sla || (!signed && requirement)) {
           update(
             signed ? 'Actif' : requirement ? 'Verrouillé' : 'Activer',
-            signed ? `${name} actif` : `Activer le contrat ${name}`,
+            signed ? `${name} actif` : requirement ? `Verrouillé : contrat ${name}` : `Activer le contrat ${name}`,
             requirement && !signed ? requirementLabel(requirement) : '',
             !signed && !requirement,
             signed,

@@ -14,6 +14,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 
 function row(name: string, detail: string, hint: string) {
   const item = document.createElement('li')
+  item.className = 'offer'
   const text = document.createElement('div')
   text.className = 'offer-text'
   const title = document.createElement('span')

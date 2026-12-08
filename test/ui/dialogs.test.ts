@@ -15,7 +15,7 @@ const dialogs = createDialogs({
 
 test('la liste des défis porte les records et lance les scénarios', () => {
   dialogs.showChallenges({ 'premier-pas': 100 })
-  const buttons = [...document.querySelectorAll('#challenge-list .offer-button')]
+  const buttons = [...document.querySelectorAll('#challenge-list .offer-button')] as HTMLButtonElement[]
   expect(buttons[0]?.textContent).toBe('Record 1:40')
   expect(buttons[1]?.textContent).toBe('Lancer')
   expect((document.getElementById('challenges-dialog') as HTMLDialogElement).open).toBe(true)

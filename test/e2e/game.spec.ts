@@ -26,7 +26,7 @@ test('un défi se lance, se joue et garde son record', async ({ page }) => {
   await expect(page.locator('#challenge-list .offer-button >> nth=0')).toContainText('Record')
 })
 
-test('la scène des ères reste stable像素 par pixel', async ({ page }) => {
+test('la scène du garage reste stable pixel par pixel', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => localStorage.clear())
   await page.reload()

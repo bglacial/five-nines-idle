@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
-import { activate, buy, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
+import { activate, buy, catchUp, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
 
 test('le clic finance le premier PC, le contrat met la production en route', () => {
   let state = newGame()
@@ -201,6 +201,21 @@ test('les succès se déclenchent par progression et se débloquent à la demand
     assert.match(achievement.id, /^[a-z][a-z0-9-]*$/)
     assert.ok(achievement.name.length > 0 && achievement.hint.length > 0)
   }
+})
+
+test('le rattrapage hors-ligne est plafonné et ne verse pas de perte', () => {
+  const state = { ...newGame(), inventory: { pc: 3 }, contracts: ['blog'] }
+  assert.equal(economy(state).profit, 2.6)
+  const caught = catchUp(state, 120)
+  assert.equal(caught.seconds, 120)
+  assert.equal(caught.earned, 187)
+  assert.equal(caught.state.balance, 187_200)
+  assert.equal(caught.state.traffic, 600 * scale)
+  assert.equal(catchUp(state, 10_000).seconds, 3_600)
+  const broke = catchUp({ ...newGame(), inventory: { pc: 1 } }, 100)
+  assert.equal(broke.earned, 0)
+  assert.equal(broke.state.balance, 0)
+  assert.equal(catchUp(state, 0).state, state)
 })
 
 test('le prestige redistribue les parts et relance une carrière propre', () => {

@@ -24,6 +24,7 @@ export type GameState = Readonly<{
   incidentCooldown: number
   stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number }>
   achievements: readonly string[]
+  lastSeen: number | null
 }>
 
 export function newGame(): GameState {
@@ -31,7 +32,7 @@ export function newGame(): GameState {
     balance: 0, traffic: 0, inventory: {}, upgrades: [], contracts: [], roomReady: false,
     pausedContracts: [], awardedContracts: [], serviceHistory: {}, datacenterReady: false,
     aiReady: false, victory: false, parts: 0, prestiges: 0, incident: null, incidentCooldown: 0,
-    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 }, achievements: [],
+    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 }, achievements: [], lastSeen: null,
   }
 }
 
@@ -219,6 +220,27 @@ export function activate(state: GameState, id: string): GameState {
   if (!contract || state.contracts.includes(id) || missingRequirement(state, contract.requirements)) return state
 
   return grantAchievements(checkRoom({ ...state, contracts: [...state.contracts, id] }))
+}
+
+export function catchUp(state: GameState, seconds: number): { state: GameState; earned: number; seconds: number } {
+  const capped = Math.min(Math.floor(seconds), tuning.offlineCap)
+  if (capped <= 0) return { state, earned: 0, seconds: 0 }
+
+  let next = state
+  let served = 0
+  let profit = 0
+  for (let i = 0; i < capped; i++) {
+    const stats = economy(next)
+    served += stats.served
+    profit += Math.max(0, stats.profit)
+    next = { ...next, balance: add(next.balance, stats.profit * tuning.offlineEfficiency) }
+  }
+  const earned = Math.round(profit * tuning.offlineEfficiency)
+  next = {
+    ...next, traffic: add(next.traffic, served),
+    stats: { ...next.stats, earned: next.stats.earned + earned },
+  }
+  return { state: grantAchievements(next), earned, seconds: capped }
 }
 
 export function prestigeParts(state: GameState) {

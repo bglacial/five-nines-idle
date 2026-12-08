@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { contracts, equipment, tuning, upgrades } from '../src/content/catalog.ts'
+import { createClock } from '../src/game/clock.ts'
+import { activate, buy, clickRequest, economy, getOffer, newGame, roomConditions, scale, tick, toggleService } from '../src/game/game.ts'
+
+test('le clic finance le premier PC, le contrat met la production en route', () => {
+  let state = newGame()
+  assert.equal(buy(state, 'pc'), state)
+  assert.equal(buy(state, 'inconnu'), state)
+  assert.equal(activate(state, 'shop'), state)
+  for (let clicks = 0; clicks < 30; clicks++) state = clickRequest(state)
+  state = buy(state, 'pc')
+  assert.equal(state.inventory.pc, 1)
+  assert.equal(state.balance, 0)
+  assert.equal(getOffer(state, 'pc').price, 60)
+  assert.equal(tick(state).balance, 0)
+  state = activate(state, 'blog')
+  assert.equal(activate(state, 'blog'), state)
+  assert.equal(economy(state).profit, 1.2)
+  assert.equal(tick(state).balance, 1_200)
+  assert.equal(tick(state).traffic, 2_000)
+})
+
+test('la demande plafonne le revenu et la ventilation restaure la capacité', () => {
+  const state = { ...newGame(), balance: 230 * scale, contracts: ['blog'], inventory: { pc: 4 } }
+  const hot = economy(state)
+  assert.ok(hot.heat > hot.cooling)
+  assert.ok(hot.effective < hot.capacity)
+  assert.equal(hot.served, 5)
+  const cooled = buy(state, 'fan')
+  assert.equal(economy(cooled).effective, hot.capacity)
+  assert.equal(economy(cooled).served, hot.served)
+  assert.ok(economy(cooled).profit < hot.profit)
+})
+
+test('le déficit est signé, le solde est borné et le clic reste utilisable', () => {
+  const state = { ...newGame(), balance: 400, inventory: { pc: 1 }, upgrades: ['click'] }
+  assert.equal(economy(state).profit, -0.8)
+  assert.equal(tick(state).balance, 0)
+  assert.equal(clickRequest(tick(state)).balance, 2_000)
+})
+
+test('le jalon exige un rack, les contrats, la demande servie et un profit positif', () => {
+  const start = { ...newGame(), balance: 2_000 * scale, traffic: 11_000 * scale, inventory: { pc: 7, fan: 1 } }
+  const hot = buy(activate(activate(start, 'blog'), 'shop'), 'rack')
+  assert.deepEqual(roomConditions(hot), { rack: true, contracts: true, served: false, profitable: true })
+  assert.equal(hot.roomReady, false)
+  const ready = buy(hot, 'fan')
+  assert.equal(ready.roomReady, true)
+  assert.equal(economy(ready).served, economy(ready).demand)
+  assert.equal(tick({ ...ready, inventory: { ...ready.inventory, fan: 0 } }).roomReady, true)
+})
+
+test('la certification déverrouille le nouveau matériel et le troisième contrat', () => {
+  const uncertified = { ...newGame(), balance: 10_000 * scale, traffic: 50_000 * scale }
+  for (const id of ['eco-server', 'industrial-cooling']) {
+    assert.deepEqual(getOffer(uncertified, id).requirement, { roomReady: true })
+    assert.equal(buy(uncertified, id), uncertified)
+  }
+  assert.equal(activate(uncertified, 'video'), uncertified)
+
+  const certified = { ...uncertified, roomReady: true, contracts: ['blog', 'shop'] }
+  const active = activate(certified, 'video')
+  assert.equal(activate(active, 'video'), active)
+  assert.equal(economy(active).demand, 50)
+  const equipped = buy(buy(active, 'eco-server'), 'industrial-cooling')
+  assert.equal(equipped.balance, 6_100 * scale)
+  assert.equal(getOffer(equipped, 'eco-server').price, 4_800)
+  assert.equal(getOffer(equipped, 'industrial-cooling').price, 3_000)
+  assert.equal(economy(equipped).served, 24)
+  assert.equal(economy(equipped).profit, 19)
+})
+
+test('le réseau répartit le débit au prorata et le contrat sort de pénalité avec la fenêtre glissante', () => {
+  let state = {
+    ...newGame(), roomReady: true, balance: 30_000 * scale, traffic: 100_000 * scale,
+    inventory: { pc: 7, rack: 1, fan: 2, 'eco-server': 3, 'industrial-cooling': 3 }, contracts: ['blog', 'shop'],
+  }
+  assert.equal(buy(state, 'uplink'), state)
+  assert.equal(activate(state, 'backup'), state)
+  state = activate(activate(state, 'video'), 'backup')
+  assert.equal(activate(state, 'payments'), state)
+  assert.equal(toggleService(state, 'video'), state)
+  const saturated = economy(state)
+  assert.equal(saturated.demand, 80)
+  assert.equal(saturated.bandwidth, 50)
+  assert.equal(saturated.served, 50)
+  assert.equal(saturated.penalties, 22)
+  assert.deepEqual(saturated.services.map(({ delivered }) => delivered), [3.125, 8.125, 20, 18.75])
+  assert.equal(saturated.services.find(({ id }) => id === 'backup').revenue, 23.4375)
+
+  for (let i = 0; i < 60; i++) state = tick(state)
+  const paused = toggleService(state, 'backup')
+  assert.equal(economy(paused).demand, 50)
+  assert.equal(economy(paused).penalties, 0)
+  assert.deepEqual(paused.serviceHistory, {})
+  assert.equal(economy(toggleService(paused, 'backup')).penalties, 22)
+
+  state = buy(state, 'uplink')
+  assert.equal(economy(state).served, 80)
+  for (let i = 0; i < 51; i++) state = tick(state)
+  assert.equal(economy(state).penalties, 22)
+  const recovered = tick(state)
+  assert.equal(economy(recovered).penalties, 0)
+  assert.equal(recovered.serviceHistory.backup.length, 60)
+  assert.deepEqual(recovered.awardedContracts, ['backup'])
+  assert.equal(recovered.balance - state.balance, (economy(recovered).profit + 5_000) * scale)
+  assert.equal(tick(recovered).balance - recovered.balance, economy(recovered).profit * scale)
+})
+
+test('la certification Datacenter exige trois fenêtres conformes et verse une seule prime', () => {
+  let state = {
+    ...newGame(), roomReady: true,
+    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
+  }
+  assert.equal(economy(state).served, 180)
+  for (let i = 0; i < 59; i++) state = tick(state)
+  assert.equal(state.datacenterReady, false)
+  assert.equal(tick(toggleService(state, 'payments')).datacenterReady, false)
+  const certified = tick(state)
+  const bonus = 5_000 + 9_000 + 14_000 + 20_000
+  const profit = economy(certified).profit * scale
+  assert.equal(certified.datacenterReady, true)
+  assert.equal(certified.balance - state.balance, profit + bonus * scale)
+  assert.equal(tick(certified).balance - certified.balance, profit)
+  assert.ok(toggleService(certified, 'backup').datacenterReady)
+})
+
+const paths = {
+  matériel: {
+    garage: [['pc', 3], ['fan', 1], ['pc', 7], ['rack', 1], ['fan', 2]],
+    backup: ['uplink', 'eco-server', 'rack', 'industrial-cooling'],
+    live: ['fiber', 'dense-server', 'liquid-cooling'],
+    payments: ['eco-server', 'rack'],
+  },
+  efficacité: {
+    garage: [['click', 1], ['pc', 3], ['energy', 1], ['cpu', 1], ['fan', 1], ['pc', 6], ['rack', 1]],
+    backup: ['uplink', 'eco-server', 'industrial-cooling'],
+    live: ['uplink', 'dense-server', 'liquid-cooling'],
+    payments: ['fiber', 'eco-server'],
+  },
+}
+
+for (const [name, path] of Object.entries(paths)) {
+  test(`partie de zéro à la certification Datacenter · ${name}`, (t) => {
+    let state = activate(newGame(), 'blog')
+    let stage = 0
+    let certifiedAt = 0
+    for (let seconds = 1; seconds <= 1_200; seconds++) {
+      if (!state.inventory.pc) state = clickRequest(state)
+      state = activate(state, 'shop')
+      const [id, target] = path.garage[stage] ?? []
+      if (id) {
+        state = buy(state, id)
+        if ((state.inventory[id] ?? Number(state.upgrades.includes(id))) >= target) stage++
+      }
+      if (state.roomReady) {
+        assert.ok(seconds >= 900)
+        t.diagnostic(`Salle serveur en ${Math.floor(seconds / 60)} min ${seconds % 60} s de simulation`)
+        certifiedAt = seconds
+        break
+      }
+      state = tick(state)
+    }
+    assert.ok(certifiedAt, 'Salle serveur non certifiée dans la fenêtre cible')
+
+    state = activate(state, 'video')
+    assert.ok(economy(state).served < 50)
+    let extensionSeconds = 0
+    function step() {
+      assert.ok(++extensionSeconds <= 1_500, 'La progression après certification dépasse 25 min')
+      state = tick(state)
+    }
+    function equip(ids) {
+      for (const id of ids) {
+        while (!getOffer(state, id).affordable) step()
+        const next = buy(state, id)
+        assert.notEqual(next, state, `${id} devrait être achetable`)
+        state = next
+      }
+    }
+    equip(['eco-server', 'industrial-cooling'])
+    assert.equal(economy(state).served, 50)
+
+    equip(path.backup)
+    state = activate(state, 'backup')
+    assert.equal(economy(state).served, 80)
+
+    if (name === 'matériel') state = toggleService(activate(state, 'live'), 'live')
+    equip(path.live)
+    state = name === 'matériel' ? toggleService(state, 'live') : activate(state, 'live')
+    assert.equal(economy(state).served, 125)
+
+    equip(path.payments)
+    state = activate(state, 'payments')
+    assert.equal(economy(state).served, 180)
+    while (!state.datacenterReady) step()
+    assert.ok(extensionSeconds >= 600, 'L’extension doit proposer au moins 10 min de jeu')
+    const total = certifiedAt + extensionSeconds
+    t.diagnostic(`Datacenter en ${Math.floor(total / 60)} min ${total % 60} s dont ${Math.floor(extensionSeconds / 60)} min après la salle`)
+  })
+}
+
+test('le catalogue est cohérent et les prérequis matériels sont acycliques', () => {
+  const entries = [equipment, upgrades, contracts].flatMap(Object.entries)
+  assert.equal(new Set(entries.map(([id]) => id)).size, entries.length)
+  assert.ok(Object.hasOwn(equipment, tuning.roomEquipment))
+  assert.ok(tuning.roomContracts.every((id) => Object.hasOwn(contracts, id)))
+
+  function visit(id, item, ancestors = []) {
+    assert.ok(!ancestors.includes(id), `Cycle dans les prérequis de ${id}`)
+    for (const requirement of item.requirements ?? []) {
+      if ('traffic' in requirement) {
+        assert.ok(Number.isSafeInteger(requirement.traffic) && requirement.traffic > 0)
+      } else if ('purchase' in requirement) {
+        assert.ok(Number.isSafeInteger(requirement.quantity) && requirement.quantity > 0)
+        assert.ok(Object.hasOwn(equipment, requirement.purchase), `Équipement manquant : ${requirement.purchase}`)
+        visit(requirement.purchase, equipment[requirement.purchase], [...ancestors, id])
+      } else if ('contract' in requirement) {
+        assert.ok(Object.hasOwn(contracts, requirement.contract), `Contrat manquant : ${requirement.contract}`)
+        visit(requirement.contract, contracts[requirement.contract], [...ancestors, id])
+      } else {
+        assert.equal(requirement.roomReady, true)
+        assert.ok(id !== tuning.roomEquipment && !tuning.roomContracts.includes(id), `Cycle de certification : ${id}`)
+      }
+    }
+  }
+
+  for (const [id, item] of entries) {
+    assert.match(id, /^[a-z][a-z0-9-]*$/)
+    assert.ok(item.name.length > 0)
+    for (const value of Object.values(item.effect ?? item)) {
+      if (typeof value === 'number') assert.ok(Number.isFinite(value) && value >= 0, id)
+    }
+    if ('price' in item) assert.ok(Number.isSafeInteger(item.price) && item.price > 0, id)
+    if ('growth' in item) assert.ok(item.growth > 1, id)
+    if ('demand' in item) assert.ok(item.demand > 0, id)
+    if (item.sla) {
+      assert.ok(Number.isInteger(item.sla.target) && item.sla.target > 0 && item.sla.target <= 100, id)
+      assert.ok(Number.isSafeInteger(item.sla.penalty) && item.sla.penalty > 0, id)
+      assert.ok(Number.isSafeInteger(item.sla.bonus) && item.sla.bonus > 0, id)
+      assert.ok(item.rate > 0, id)
+    }
+    visit(id, item)
+  }
+})
+
+test('l’horloge conserve les fractions visibles, ignore les absences et borne les gels', () => {
+  let steps = 0
+  const clock = createClock(() => steps++)
+  clock.update(0)
+  clock.update(600)
+  clock.suspend()
+  clock.update(60_000)
+  assert.equal(steps, 0)
+  clock.update(60_400)
+  assert.equal(steps, 1)
+  clock.update(91_000)
+  assert.equal(steps, 6)
+  clock.update(91_800)
+  clock.reset()
+  clock.update(92_400)
+  clock.update(92_600)
+  assert.equal(steps, 6)
+})

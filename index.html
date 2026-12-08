@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c111a">
+    <meta name="description" content="Transforme ton vieux PC de garage en une salle serveur rentable.">
+    <title>Racktopia · Le garage</title>
+    <link rel="icon" type="image/png" href="/src/assets/racktopia.png">
+  </head>
+  <body>
+    <a class="skip-link" href="#process">Aller à l’action principale</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Racktopia</span>
+        </div>
+        <p class="save-indicator" id="save-status"><span class="status-light" aria-hidden="true"></span><span id="save-label">Sauvegarde locale</span></p>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="intro" aria-labelledby="room-title">
+        <div class="intro-heading">
+          <span class="room-step" id="room-step">Garage <span aria-hidden="true">/</span> Salle serveur</span>
+          <h1 id="room-title">Le garage</h1>
+          <p id="objective">Traite des requêtes pour financer ton premier PC.</p>
+        </div>
+        <div class="objective-progress" id="objective-progress">
+          <div><span id="progress-label">Premier PC</span><strong id="progress-value">0 / 30 CR</strong></div>
+          <progress id="progress-bar" max="30" value="0" aria-labelledby="progress-label"></progress>
+        </div>
+      </section>
+
+      <div class="workbench">
+        <div class="world">
+          <section class="scene" id="scene" aria-label="Vue de l’installation">
+            <img id="garage-art" class="room-art" src="/src/assets/garage.webp" alt="" fetchpriority="high" width="1672" height="941">
+            <img id="server-art" class="room-art server-art" src="/src/assets/salle-serveur.webp" alt="" width="1672" height="941">
+            <div class="scene-grid" aria-hidden="true"></div>
+            <div class="scene-objects" id="scene-objects" aria-hidden="true"></div>
+            <div class="room-state" id="room-state"><span class="status-light" aria-hidden="true"></span><span id="room-state-text">En veille</span></div>
+            <div class="milestone" id="milestone" hidden><span aria-hidden="true">✓</span><strong id="milestone-text">Salle serveur opérationnelle</strong></div>
+            <dl class="scene-inventory" id="scene-inventory" aria-label="Parc installé"></dl>
+          </section>
+
+          <section class="telemetry" aria-label="Indicateurs d’exploitation">
+            <dl>
+              <div><dt>Capacité effective</dt><dd><span id="capacity">0</span> <small>req/s</small></dd></div>
+              <div><dt>Servies / demande</dt><dd><span id="served">0</span><span class="metric-divider"> / </span><span id="demand">0</span> <small>req/s</small></dd></div>
+              <div class="profit-reading"><dt>Profit net</dt><dd><span id="profit">0</span> <small>CR/s</small></dd></div>
+            </dl>
+          </section>
+
+          <section class="systems" aria-labelledby="systems-heading">
+            <div class="systems-head">
+              <div><h2 id="systems-heading">Diagnostic</h2><p id="diagnostic">Installe un PC pour traiter les requêtes automatiquement.</p></div>
+              <span id="thermal-status" class="system-status"><span class="status-light" aria-hidden="true"></span><span id="thermal-status-text">Stable</span></span>
+            </div>
+            <div class="system-readings">
+              <div class="thermal-reading">
+                <div><label for="heat-meter">Charge thermique</label><span id="heat-reading">0 / 4</span></div>
+                <meter id="heat-meter" min="0" max="4" value="0" aria-describedby="heat-reading"></meter>
+              </div>
+              <div class="electric-reading"><span>Électricité</span><strong><span id="electricity">0</span> CR/s</strong></div>
+            </div>
+            <div id="network-reading" class="network-reading" hidden>
+              <div><label for="network-meter">Réseau</label><span id="bandwidth">0 / 50 req/s</span></div>
+              <meter id="network-meter" min="0" max="50" value="0" aria-describedby="bandwidth"></meter>
+            </div>
+          </section>
+        </div>
+
+        <aside class="controls" aria-label="Commandes et achats">
+          <section class="command" aria-label="Traitement manuel">
+            <div class="balance">
+              <span>Solde</span>
+              <span id="request-gain" class="request-gain" aria-hidden="true"></span>
+              <strong><span id="balance">0</span> <small>CR</small></strong>
+            </div>
+            <button id="process" class="process-button" type="button">
+              <span class="icon icon--click" aria-hidden="true"></span>
+              <span>Traiter une requête</span>
+              <span class="click-gain" id="click-gain" aria-label="1 crédit par clic">+1 CR</span>
+            </button>
+          </section>
+
+          <div class="store">
+            <section aria-labelledby="equipment-heading">
+              <h2 id="equipment-heading">Équipement</h2>
+              <ul id="equipment" class="offer-list"></ul>
+            </section>
+            <section id="network-section" aria-labelledby="network-heading" hidden>
+              <h2 id="network-heading">Réseau</h2>
+              <ul id="network" class="offer-list"></ul>
+            </section>
+            <section aria-labelledby="upgrades-heading">
+              <h2 id="upgrades-heading">Améliorations</h2>
+              <ul id="upgrades" class="offer-list"></ul>
+            </section>
+            <section aria-labelledby="contracts-heading">
+              <h2 id="contracts-heading">Contrats</h2>
+              <ul id="contracts" class="offer-list"></ul>
+            </section>
+            <section id="pro-section" aria-labelledby="pro-heading" hidden>
+              <h2 id="pro-heading">Contrats professionnels</h2>
+              <ul id="pro-contracts" class="offer-list"></ul>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="footer">
+        <p id="save-note">La production tourne tant que cette page est visible.</p>
+        <details class="reset">
+          <summary>Nouvelle partie</summary>
+          <div class="reset-confirm">
+            <p id="reset-note">La progression sauvegardée sera effacée.</p>
+            <button id="reset-game" type="button">Confirmer la réinitialisation</button>
+          </div>
+        </details>
+      </footer>
+      <p id="announcement" class="sr-only" role="status" aria-atomic="true"></p>
+      <noscript><p>Active JavaScript pour jouer à Racktopia.</p></noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

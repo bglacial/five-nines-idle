@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 86">
+  <defs>
+    <linearGradient id="case" x2=".4" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#d9cdb0"/><stop offset="1" stop-color="#8d8776"/></linearGradient>
+    <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#1f4848"/><stop offset="1" stop-color="#438179"/></linearGradient>
+  </defs>
+  <!-- Desktop chassis and the CRT sitting on it share the workbench perspective. -->
+  <path fill="#575348" d="M3 57 27 67v16L3 73z"/><path fill="#b9ad94" d="m3 57 40-14 25 10-41 14z"/>
+  <g transform="matrix(1 -.34 0 1 27 67)">
+    <rect width="41" height="16" rx="1" fill="url(#case)"/><path fill="#4a4a43" d="M5 4h19v3H5zm3 6h13v1H8z"/><rect x="32" y="5" width="5" height="5" rx="1" fill="#60645a"/><path stroke="#c4ef9a" stroke-width="2" d="M27 9h2"/>
+  </g>
+  <path fill="#706c5e" d="m7 16 17 7v36L7 49z"/><path fill="#e0d3b6" d="m7 16 35-12 22 8-40 14z"/>
+  <path fill="#8a8475" d="m10 21 10 4v2l-10-4zm0 5 10 4v2l-10-4zm0 5 10 4v2l-10-4z"/>
+  <g transform="matrix(1 -.34 0 1 23 24)">
+    <rect y="34" x="9" width="24" height="5" fill="#6b685c"/><rect width="41" height="36" rx="3" fill="url(#case)"/>
+    <rect x="4" y="3" width="33" height="27" rx="4" fill="#4a4e45"/><rect x="6" y="5" width="29" height="23" rx="3" fill="url(#glass)"/>
+    <path d="m10 12 3 2-3 2m6 1h5" fill="none" stroke="#aff7ce" stroke-width="1.7"/><circle cx="34" cy="32" r="1" fill="#e1ffa5"/>
+  </g>
+</svg>

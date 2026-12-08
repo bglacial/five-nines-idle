@@ -1,0 +1,173 @@
+import { contracts, equipment, tuning, upgrades } from '../content/catalog.ts'
+import type { Requirement } from '../content/catalog.ts'
+
+export const scale = 1_000
+export const serviceScale = 10_000
+
+export type GameState = Readonly<{
+  balance: number
+  traffic: number
+  inventory: Readonly<Partial<Record<string, number>>>
+  upgrades: readonly string[]
+  contracts: readonly string[]
+  roomReady: boolean
+  pausedContracts: readonly string[]
+  awardedContracts: readonly string[]
+  serviceHistory: Readonly<Partial<Record<string, readonly number[]>>>
+  datacenterReady: boolean
+}>
+
+export function newGame(): GameState {
+  return {
+    balance: 0, traffic: 0, inventory: {}, upgrades: [], contracts: [], roomReady: false,
+    pausedContracts: [], awardedContracts: [], serviceHistory: {}, datacenterReady: false,
+  }
+}
+
+export function missingRequirement(state: GameState, requirements: readonly Requirement[] = []) {
+  return requirements.find((rule) => {
+    if ('roomReady' in rule) return !state.roomReady
+    if ('contract' in rule) return !state.contracts.includes(rule.contract)
+    if ('traffic' in rule) return state.traffic < rule.traffic * scale
+    return (state.inventory[rule.purchase] ?? 0) < rule.quantity
+  })
+}
+
+export function getOffer(state: GameState, id: string) {
+  const machine = Object.hasOwn(equipment, id) ? equipment[id] : undefined
+  const upgrade = Object.hasOwn(upgrades, id) ? upgrades[id] : undefined
+  const purchase = machine ?? upgrade
+  if (!purchase) return undefined
+
+  const owned = machine ? state.inventory[id] ?? 0 : Number(state.upgrades.includes(id))
+  const price = machine ? Math.ceil(machine.price * machine.growth ** owned) : purchase.price
+  const requirement = missingRequirement(state, purchase.requirements)
+  const sold = Boolean(upgrade && owned)
+  const affordable = state.balance >= price * scale
+  return { price, owned, requirement, sold, affordable }
+}
+
+export function economy(state: GameState, sampleService = false) {
+  let capacity = 0
+  let cooling: number = tuning.baseCooling
+  let heat = 0
+  let machineElectricity = 0
+  let otherElectricity = 0
+  let manual: number = tuning.manualCredits
+  let bandwidth: number = tuning.baseBandwidth
+
+  for (const [id, item] of Object.entries(equipment)) {
+    const quantity = state.inventory[id] ?? 0
+    capacity += quantity * item.capacity
+    heat += quantity * item.heat
+    cooling += quantity * item.cooling
+    bandwidth += quantity * (item.bandwidth ?? 0)
+    if (item.capacity > 0) machineElectricity += quantity * item.electricity
+    else otherElectricity += quantity * item.electricity
+  }
+
+  for (const id of state.upgrades) {
+    const effect = upgrades[id]?.effect
+    if (!effect) continue
+    if ('manual' in effect) manual += effect.manual
+    if ('capacityMultiplier' in effect) capacity *= effect.capacityMultiplier
+    if ('electricityMultiplier' in effect) machineElectricity *= effect.electricityMultiplier
+  }
+
+  const active = state.contracts.filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
+  const demand = active.reduce((total, id) => total + contracts[id]!.demand, 0)
+  const effective = capacity * (heat > cooling ? cooling / heat : 1)
+  const limit = Math.min(effective, bandwidth)
+  const served = Math.min(demand, limit)
+  const share = demand > 0 ? served / demand : 0
+  const sample = Math.floor(share * serviceScale)
+  const services = active.map((id) => {
+    const contract = contracts[id]!
+    const delivered = contract.demand * share
+    const revenue = delivered * (contract.rate ?? tuning.creditsPerRequest)
+    let history = state.serviceHistory[id] ?? []
+    if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), sample]
+    const quality = history.length ? Math.floor(history.reduce((total, rate) => total + rate, 0) / history.length) : sample
+    const penalty = contract.sla && quality < contract.sla.target * 100 ? contract.sla.penalty : 0
+    const qualified = history.length === tuning.serviceWindow && penalty === 0
+    const bonus = qualified && !state.awardedContracts.includes(id) ? contract.sla?.bonus ?? 0 : 0
+    return { id, delivered, revenue, history, quality, penalty, qualified, bonus }
+  })
+  const revenue = services.reduce((total, service) => total + service.revenue, 0)
+  const penalties = services.reduce((total, service) => total + service.penalty, 0)
+  const electricity = machineElectricity + otherElectricity
+  const profit = Math.round((revenue - electricity - penalties) * scale) / scale
+
+  return { capacity, cooling, heat, manual, demand, effective, bandwidth, limit, served, electricity, profit, penalties, services }
+}
+
+export function certifiedServices(stats: ReturnType<typeof economy>) {
+  return tuning.datacenterContracts.filter((id) => stats.services.some((service) => service.id === id && service.qualified)).length
+}
+
+export function roomConditions(state: GameState, stats = economy(state)) {
+  return {
+    rack: Boolean(state.inventory[tuning.roomEquipment]),
+    contracts: tuning.roomContracts.every((id) => state.contracts.includes(id)),
+    served: stats.demand > 0 && stats.served === stats.demand,
+    profitable: stats.profit > 0,
+  }
+}
+
+function checkRoom(state: GameState) {
+  return !state.roomReady && Object.values(roomConditions(state)).every(Boolean)
+    ? { ...state, roomReady: true }
+    : state
+}
+
+function add(base: number, delta: number) {
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, base + Math.round(delta * scale)))
+}
+
+export function clickRequest(state: GameState): GameState {
+  return { ...state, balance: add(state.balance, economy(state).manual) }
+}
+
+export function buy(state: GameState, id: string): GameState {
+  const offer = getOffer(state, id)
+  if (!offer || offer.sold || offer.requirement || !offer.affordable) return state
+
+  const balance = state.balance - offer.price * scale
+  return checkRoom(Object.hasOwn(equipment, id)
+    ? { ...state, balance, inventory: { ...state.inventory, [id]: offer.owned + 1 } }
+    : { ...state, balance, upgrades: [...state.upgrades, id] })
+}
+
+export function activate(state: GameState, id: string): GameState {
+  const contract = Object.hasOwn(contracts, id) ? contracts[id] : undefined
+  if (!contract || state.contracts.includes(id) || missingRequirement(state, contract.requirements)) return state
+
+  return checkRoom({ ...state, contracts: [...state.contracts, id] })
+}
+
+export function toggleService(state: GameState, id: string): GameState {
+  if (!state.contracts.includes(id) || !contracts[id]?.sla) return state
+  if (state.pausedContracts.includes(id)) {
+    return { ...state, pausedContracts: state.pausedContracts.filter((paused) => paused !== id) }
+  }
+
+  const { [id]: _previousWindow, ...serviceHistory } = state.serviceHistory
+  return { ...state, pausedContracts: [...state.pausedContracts, id], serviceHistory }
+}
+
+export function tick(state: GameState): GameState {
+  const stats = economy(state, true)
+  const serviceHistory = Object.fromEntries(stats.services.filter(({ history }) => history.length > 0)
+    .map(({ id, history }) => [id, history]))
+  const certify = !state.datacenterReady && state.roomReady && stats.served === stats.demand
+    && stats.profit > 0 && certifiedServices(stats) === tuning.datacenterContracts.length
+  const rewards = stats.services.filter(({ bonus }) => bonus > 0)
+  const bonus = rewards.reduce((total, service) => total + service.bonus, certify ? tuning.datacenterReward : 0)
+  const balance = add(state.balance, stats.profit + bonus)
+  const traffic = add(state.traffic, stats.served)
+  if (balance === state.balance && traffic === state.traffic && Object.keys(serviceHistory).length === 0) return state
+  return {
+    ...state, balance, traffic, serviceHistory, datacenterReady: state.datacenterReady || certify,
+    awardedContracts: rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
+  }
+}

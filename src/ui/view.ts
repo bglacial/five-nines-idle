@@ -1,0 +1,370 @@
+import { contracts, equipment, tuning, upgrades } from '../content/catalog.ts'
+import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
+import { certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale } from '../game/game.ts'
+import type { GameState } from '../game/game.ts'
+
+const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
+const format = (value: number) => numbers.format(value)
+const credits = (value: number) => `${format(value)} CR`
+
+export function element<T extends HTMLElement = HTMLElement>(id: string): T {
+  const match = document.getElementById(id)
+  if (!match) throw new Error(`Missing element: ${id}`)
+  return match as T
+}
+
+const fields = Object.fromEntries([
+  'room-step', 'room-title', 'objective', 'progress-label', 'progress-value', 'room-state-text',
+  'capacity', 'served', 'demand', 'profit', 'balance', 'click-gain', 'diagnostic', 'thermal-status-text',
+  'heat-reading', 'electricity', 'save-label', 'save-note', 'announcement', 'bandwidth', 'milestone-text',
+].map((id) => [id, element(id)]))
+
+function set(id: string, text: string) {
+  const field = fields[id]
+  if (field && field.textContent !== text) field.textContent = text
+}
+
+function requirementLabel(requirement: Requirement) {
+  if ('roomReady' in requirement) return 'Se débloque après la certification de la salle serveur'
+  if ('contract' in requirement) return `Requiert le contrat ${contracts[requirement.contract]!.name}`
+  if ('traffic' in requirement) return `Requiert ${format(requirement.traffic)} requêtes servies`
+  return `Requiert ${requirement.quantity} ${equipment[requirement.purchase]?.icon === 'pc' ? 'PC' : equipment[requirement.purchase]?.name}`
+}
+
+function equipmentEffect(item: Equipment) {
+  if (item.bandwidth) return `+${format(item.bandwidth)} req/s réseau · ${credits(item.electricity)}/s`
+  return item.capacity > 0
+    ? `+${format(item.capacity)} req/s · +${format(item.heat)} chaleur · ${credits(item.electricity)}/s`
+    : `+${format(item.cooling)} refroidissement · ${credits(item.electricity)}/s`
+}
+
+function upgradeEffect({ effect }: Upgrade) {
+  if ('manual' in effect) return `+${credits(effect.manual)} par clic`
+  if ('capacityMultiplier' in effect) return `+${format((effect.capacityMultiplier - 1) * 100)} % de capacité`
+  return `−${format((1 - effect.electricityMultiplier) * 100)} % d’électricité des machines`
+}
+
+function row(name: string, id: string, effect: string, icon: string, action: (pointer: boolean) => boolean) {
+  const item = document.createElement('li')
+  item.className = 'offer'
+  item.innerHTML = `
+    <span class="icon-chip" aria-hidden="true"><i class="icon"></i><span class="offer-flash"></span></span>
+    <div class="offer-text"><span class="offer-name"></span><span class="offer-effect"></span><span class="offer-requirement"></span></div>
+    <button type="button" class="offer-button"><span class="offer-price"></span></button>`
+  const mark = item.querySelector('.icon')!
+  const flash = item.querySelector('.offer-flash')!
+  const title = item.querySelector('.offer-name')!
+  const description = item.querySelector<HTMLElement>('.offer-effect')!
+  const requirement = item.querySelector<HTMLElement>('.offer-requirement')!
+  const button = item.querySelector('button')!
+  const price = item.querySelector<HTMLElement>('.offer-price')!
+  mark.classList.add(`icon--${icon}`)
+  title.textContent = name
+  description.id = `effect-${id}`
+  description.textContent = effect
+  requirement.id = `requirement-${id}`
+  requirement.hidden = true
+  button.setAttribute('aria-describedby', `${description.id} ${requirement.id}`)
+  button.addEventListener('click', (event) => {
+    if (button.getAttribute('aria-disabled') === 'true') return
+
+    const pointer = event.detail > 0
+    if (action(pointer) && pointer && flash.getAnimations().length === 0) {
+      flash.animate([
+        { opacity: 1, transform: reducedMotion.matches ? 'none' : 'scale(.95)' },
+        { opacity: 0, transform: reducedMotion.matches ? 'none' : 'scale(1.2)' },
+      ], { ...roomAnimation, duration: 200 })
+    }
+  })
+
+  return {
+    item,
+    update(value: string, label: string, reason: string, enabled: boolean, active: boolean, owned = 0, warning = false) {
+      const titleText = owned > 0 ? `${name} ×${format(owned)}` : name
+      if (title.textContent !== titleText) title.textContent = titleText
+      if (price.textContent !== value) price.textContent = value
+      button.setAttribute('aria-label', label)
+      button.setAttribute('aria-disabled', String(!enabled))
+      item.classList.toggle('is-active', active)
+      requirement.classList.toggle('is-warning', warning)
+      requirement.hidden = reason === ''
+      if (requirement.textContent !== reason) requirement.textContent = reason
+    },
+  }
+}
+
+const scene = element('scene')
+const milestone = element('milestone')
+const props = element('scene-objects')
+const thermalStatus = element('thermal-status')
+const roomState = element('room-state')
+const progress = element<HTMLProgressElement>('progress-bar')
+const meter = element<HTMLMeterElement>('heat-meter')
+const networkMeter = element<HTMLMeterElement>('network-meter')
+const networkReading = element('network-reading')
+const networkSection = element('network-section')
+const proSection = element('pro-section')
+const requestGain = element('request-gain')
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const roomAnimation = { duration: 260, easing: getComputedStyle(scene).getPropertyValue('--ease-out').trim() }
+
+const stations = [
+  { id: 'pc', label: 'PC', icon: 'pc', visible: 3 },
+  { id: 'rack', label: 'Rack', icon: 'rack', visible: 2 },
+  { id: 'fan', label: 'Ventilation', icon: 'fan', visible: 2 },
+] as const
+
+function progressTo(label: string, amount: number, total: number, unit = '') {
+  set('progress-label', label)
+  set('progress-value', `${format(Math.min(amount, total))} / ${format(total)}${unit}`)
+  progress.max = total
+  progress.value = amount
+}
+
+function renderDatacenterObjective(state: GameState, stats: ReturnType<typeof economy>) {
+  const next = tuning.datacenterContracts.find((id) => !state.contracts.includes(id))
+  const toResume = state.pausedContracts[0]
+  if (state.datacenterReady) {
+    set('objective', `Datacenter certifié. Prime de ${credits(tuning.datacenterReward)} encaissée.`)
+    progressTo('Débit servi', stats.served, stats.demand, ' req/s')
+  } else if (toResume || next) {
+    const id = toResume ?? next!
+    const contract = contracts[id]!
+    const signedDemand = state.contracts.reduce((total, signed) => total + contracts[signed]!.demand, 0)
+    const target = signedDemand + (toResume ? 0 : contract.demand)
+    set('objective', stats.limit < target
+      ? `Prépare ${format(target)} req/s avant de ${toResume ? 'reprendre' : 'signer'} ${contract.name}.`
+      : `${toResume ? 'Reprends' : 'Signe'} ${contract.name}. Ton installation peut absorber son trafic.`)
+    progressTo('Débit disponible', stats.limit, target, ' req/s')
+  } else {
+    set('objective', `Sers toute la demande avec un profit positif et respecte les trois engagements sur ${tuning.serviceWindow} s.`)
+    progressTo('Contrats conformes', certifiedServices(stats), tuning.datacenterContracts.length)
+  }
+}
+
+function renderObjective(state: GameState, stats: ReturnType<typeof economy>) {
+  if (state.roomReady) {
+    if (!state.contracts.includes('video')) {
+      set('objective', `Active le contrat ${contracts.video!.name} pour développer la salle.`)
+      progressTo('Contrats actifs', state.contracts.length, tuning.roomContracts.length + 1)
+    } else if (state.contracts.length === tuning.roomContracts.length + 1 && stats.served < stats.demand) {
+      set('objective', 'Ajuste ton équipement pour servir toute la demande vidéo.')
+      progressTo('Débit servi', stats.served, stats.demand, ' req/s')
+    } else {
+      renderDatacenterObjective(state, stats)
+    }
+    return
+  }
+  const room = roomConditions(state, stats)
+  if (!state.inventory.pc) {
+    set('objective', 'Traite des requêtes pour financer ton premier PC.')
+    const price = getOffer(state, 'pc')!.price
+    progressTo('Premier PC', Math.floor(state.balance / scale), price, ' CR')
+  } else if (!state.contracts.includes('blog')) {
+    set('objective', 'Active le blog personnel pour donner du travail à ton PC.')
+    progressTo('Contrats actifs', state.contracts.length, 2)
+  } else if (!state.contracts.includes('shop')) {
+    const rule = missingRequirement(state, contracts.shop?.requirements)
+    set('objective', rule ? 'Sers le trafic du blog pour débloquer la boutique en ligne.' : 'Active la boutique en ligne pour augmenter la demande.')
+    if (rule && 'traffic' in rule) progressTo('Requêtes servies', Math.floor(state.traffic / scale), rule.traffic)
+    else progressTo('Contrats actifs', state.contracts.length, 2)
+  } else if (!room.rack) {
+    const rule = getOffer(state, 'rack')?.requirement
+    set('objective', rule ? 'Développe ton trafic pour débloquer ton premier rack.' : 'Installe un rack pour transformer le garage.')
+    if (rule && 'traffic' in rule) progressTo('Requêtes servies', Math.floor(state.traffic / scale), rule.traffic)
+    else progressTo('Premier rack', Math.floor(state.balance / scale), getOffer(state, 'rack')!.price, ' CR')
+  } else {
+    set('objective', 'Sers toute la demande et dégage un profit pour certifier ta salle.')
+    progressTo('Conditions remplies', Object.values(room).filter(Boolean).length, 4)
+  }
+}
+
+function renderDiagnostic(stats: ReturnType<typeof economy>) {
+  const messages = []
+  if (stats.capacity === 0) messages.push('Installe un PC pour automatiser le traitement.')
+  if (stats.demand === 0 && stats.capacity > 0) messages.push('Active un contrat pour générer de la demande.')
+  if (stats.heat > stats.cooling) {
+    messages.push(stats.demand > stats.effective && stats.effective <= stats.bandwidth
+      ? 'Refroidissement insuffisant. Ajoute de la ventilation.'
+      : 'La chaleur réduit la capacité disponible.')
+  }
+  if (stats.demand > 0 && stats.demand < stats.limit) messages.push('Demande insuffisante. Ta capacité dépasse le trafic actif.')
+  if (stats.demand > stats.bandwidth && stats.bandwidth <= stats.effective) {
+    messages.push('Réseau saturé. Ajoute une liaison pour augmenter le débit.')
+  }
+  if (stats.demand > stats.effective && stats.effective <= stats.bandwidth && stats.capacity > 0 && stats.heat <= stats.cooling) {
+    messages.push('Capacité insuffisante. Ajoute du matériel ou améliore le CPU.')
+  }
+  if (stats.penalties > 0) messages.push(`Pénalités de service : ${credits(stats.penalties)}/s. Suspends un contrat pro pour réduire la charge.`)
+  if (stats.profit < 0 && stats.penalties === 0) messages.push('L’électricité coûte plus que les requêtes ne rapportent.')
+  set('diagnostic', messages.join(' ') || 'Toute la demande est servie. Ton installation est bien dimensionnée.')
+  const hot = stats.heat > stats.cooling
+  set('thermal-status-text', hot ? 'Surchauffe' : 'Stable')
+  set('room-state-text', hot ? 'Surchauffe' : stats.capacity > 0 ? 'En service' : 'En veille')
+  thermalStatus.classList.toggle('is-warning', hot)
+  roomState.classList.toggle('is-warning', hot)
+  roomState.classList.toggle('is-online', !hot && stats.capacity > 0)
+  set('heat-reading', `${format(stats.heat)} / ${format(stats.cooling)}`)
+  meter.max = Math.max(stats.heat, stats.cooling)
+  meter.value = stats.heat
+  meter.classList.toggle('is-warning', hot)
+  set('bandwidth', `${format(stats.served)} / ${format(stats.bandwidth)} req/s`)
+  networkMeter.max = stats.bandwidth
+  networkMeter.value = stats.served
+  networkMeter.classList.toggle('is-warning', stats.demand > stats.bandwidth && stats.served === stats.bandwidth)
+}
+
+type OfferAction = (id: string, pointer: boolean) => boolean
+
+export function createView(onBuy: OfferAction, onContract: OfferAction) {
+  const purchases = [
+    ...Object.entries(equipment).map(([id, item]) => ({
+      id, ...item, effectText: equipmentEffect(item), section: item.bandwidth ? 'network' : 'equipment',
+    })),
+    ...Object.entries(upgrades).map(([id, item]) => ({ id, ...item, effectText: upgradeEffect(item), section: 'upgrades' })),
+  ].map(({ id, name, icon, effectText, section, requirements }) => {
+    const offer = row(name, id, effectText, icon, (pointer) => onBuy(id, pointer))
+    element(section).append(offer.item)
+    return { ...offer, id, name, datacenterOffer: requirements?.some((rule) => 'contract' in rule) }
+  })
+  const clients = Object.entries(contracts).map(([id, contract]) => {
+    const { sla, rate, demand } = contract
+    const effect = sla
+      ? `+${format(demand)} req/s · ${credits(rate!)}/req · ≥ ${sla.target} % sur ${tuning.serviceWindow} s · −${credits(sla.penalty)}/s sous le seuil · Prime ${credits(sla.bonus)}`
+      : `+${format(demand)} req/s de demande`
+    const offer = row(contract.name, id, effect, 'contract', (pointer) => onContract(id, pointer))
+    element(sla ? 'pro-contracts' : 'contracts').append(offer.item)
+    return { ...offer, id, ...contract }
+  })
+
+  const stationViews = stations.map((station) => {
+    const group = document.createElement('div')
+    group.innerHTML = '<dt><i class="icon" aria-hidden="true"></i><span></span></dt><dd>0</dd>'
+    group.querySelector('i')!.classList.add(`icon--${station.icon}`)
+    group.querySelector('span')!.textContent = station.label
+    element('scene-inventory').append(group)
+    const count = group.querySelector('dd')!
+    const machines = Array.from({ length: station.visible }, (_, index) => {
+      const prop = document.createElement('i')
+      prop.className = `machine machine--${station.id} machine--${station.id}-${index + 1}`
+      prop.hidden = true
+      props.append(prop)
+      return prop
+    })
+    return { ...station, count, machines }
+  })
+  let roomReady: boolean | undefined
+  let earned = 0
+  let gainTimeout: number | undefined
+
+  function hideRequestGain() {
+    earned = 0
+    requestGain.classList.remove('is-visible')
+  }
+
+  return {
+    render(state: GameState, allowMotion = false) {
+      const stats = economy(state)
+      renderObjective(state, stats)
+      renderDiagnostic(stats)
+      networkReading.hidden = networkSection.hidden = proSection.hidden = !state.roomReady
+      set('milestone-text', state.datacenterReady ? 'Datacenter certifié' : 'Salle serveur opérationnelle')
+      set('balance', format(Math.floor(state.balance / scale)))
+      set('click-gain', `+${credits(stats.manual)}`)
+      element('click-gain').setAttribute('aria-label', `${format(stats.manual)} crédit${stats.manual === 1 ? '' : 's'} par clic`)
+      set('capacity', format(stats.effective))
+      set('served', format(stats.served))
+      set('demand', format(stats.demand))
+      set('profit', stats.profit > 0 ? `+${format(stats.profit)}` : format(stats.profit))
+      set('electricity', format(stats.electricity))
+      element('profit').dataset.sign = Math.sign(stats.profit).toString()
+
+      for (const { id, name, update, item, datacenterOffer } of purchases) {
+        item.hidden = Boolean(datacenterOffer && !state.roomReady)
+        const offer = getOffer(state, id)!
+        const gap = Math.ceil((offer.price * scale - state.balance) / scale)
+        const reason = offer.sold ? '' : offer.requirement ? requirementLabel(offer.requirement)
+          : !offer.affordable ? `Il manque ${credits(gap)}` : ''
+        const value = offer.sold ? 'Acheté' : credits(offer.price)
+        update(value, offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
+          reason, !offer.sold && reason === '', offer.sold, offer.sold ? 0 : offer.owned)
+      }
+      for (const { id, name, demand, sla, requirements, update } of clients) {
+        const signed = state.contracts.includes(id)
+        const requirement = missingRequirement(state, requirements)
+        if (!sla || (!signed && requirement)) {
+          update(signed ? 'Actif' : requirement ? 'Verrouillé' : 'Activer',
+            signed ? `${name} actif` : `Activer le contrat ${name}`,
+            requirement && !signed ? requirementLabel(requirement) : '', !signed && !requirement, signed)
+        } else {
+          const service = stats.services.find((contract) => contract.id === id)
+          if (service) {
+            const charge = service.penalty ? ` · pénalité −${credits(service.penalty)}/s` : ''
+            const measure = `${format(service.delivered)} / ${format(demand)} req/s · ${credits(service.revenue)}/s de recettes`
+            const quality = service.history.length ? `${format(service.quality * 100 / serviceScale)} % sur ${service.history.length} s` : 'Mesure en cours'
+            const bonus = state.awardedContracts.includes(id) ? ' · Prime encaissée' : ''
+            update('Suspendre', `Suspendre ${name}`, `${measure} · ${quality}${charge}${bonus}`, true, true, 0, service.penalty > 0)
+          } else {
+            const share = Math.min(1, stats.limit / (stats.demand + demand))
+            const risk = Math.floor(share * serviceScale) < sla.target * 100
+            const request = `${signed ? 'En pause · ' : ''}Prévision : ${format(demand * share)} / ${format(demand)} req/s`
+            const charge = risk ? ` · risque de −${credits(sla.penalty)}/s` : ''
+            const action = signed ? 'Reprendre' : 'Signer'
+            update(action, `${action} ${name}`, `${request}${charge}`, true, false, 0, risk)
+          }
+        }
+      }
+      for (const { id, count, machines } of stationViews) {
+        const quantity = state.inventory[id] ?? 0
+        if (count.textContent !== format(quantity)) count.textContent = format(quantity)
+        machines.forEach((machine, index) => {
+          const visible = index < quantity && !state.roomReady
+          if (machine.hidden === !visible) return
+          machine.hidden = !visible
+          if (visible && allowMotion) {
+            machine.animate([
+              { opacity: 0, translate: reducedMotion.matches ? 'none' : '0 32%' },
+              { opacity: 1, translate: 'none' },
+            ], roomAnimation)
+          }
+        })
+      }
+      if (roomReady !== state.roomReady) {
+        const firstUnlock = roomReady === false && state.roomReady
+        roomReady = state.roomReady
+        scene.classList.toggle('is-transitioning', firstUnlock && allowMotion)
+        scene.classList.toggle('is-certified', roomReady)
+        milestone.hidden = !roomReady
+        set('room-title', roomReady ? 'La salle serveur' : 'Le garage')
+        set('room-step', roomReady ? 'Salle serveur activée' : 'Du garage à la salle serveur')
+        document.title = roomReady ? 'Racktopia · La salle serveur' : 'Racktopia · Le garage'
+        if (firstUnlock && allowMotion) {
+          milestone.animate([
+            { opacity: 0, transform: reducedMotion.matches ? 'none' : 'translateY(25%) scale(0.96)' },
+            { opacity: 1, transform: 'none' },
+          ], roomAnimation)
+        }
+      }
+    },
+    showRequestGain(gain: number) {
+      earned += gain
+      requestGain.textContent = `+${credits(earned / scale)}`
+      requestGain.classList.add('is-visible')
+      window.clearTimeout(gainTimeout)
+      gainTimeout = window.setTimeout(hideRequestGain, 700)
+    },
+    clearRequestGain() {
+      window.clearTimeout(gainTimeout)
+      hideRequestGain()
+      requestGain.textContent = ''
+    },
+    say(message: string) {
+      set('announcement', message)
+    },
+    saveStatus(label: string, note?: string) {
+      set('save-label', label)
+      set('save-note', note ?? 'La production tourne tant que cette page est visible.')
+      element('save-status').classList.toggle('is-warning', Boolean(note))
+    },
+  }
+}

@@ -1,5 +1,6 @@
 import { achievements } from './content/achievements.ts'
-import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
+import { contracts, difficulties, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
+import type { Difficulty } from './content/catalog.ts'
 import { newGame, serviceScale } from './game/game.ts'
 import type { GameState } from './game/game.ts'
 
@@ -78,7 +79,7 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
 }
 
 function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
-  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen } = data
+  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen, difficulty } = data
   if (
     (aiReady !== undefined && typeof aiReady !== 'boolean') ||
     (lastSeen !== undefined && lastSeen !== null && !isCounter(lastSeen)) ||
@@ -86,7 +87,8 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     (parts !== undefined && !isCounter(parts)) ||
     (prestiges !== undefined && !isCounter(prestiges)) ||
     (incidentCooldown !== undefined && !isCounter(incidentCooldown)) ||
-    (earned !== undefined && !isKnownList(earned, achievementIds))
+    (earned !== undefined && !isKnownList(earned, achievementIds)) ||
+    (difficulty !== undefined && (typeof difficulty !== 'string' || !Object.hasOwn(difficulties, difficulty)))
   )
     return undefined
   if (incident !== undefined && incident !== null) {
@@ -125,6 +127,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     stats: counter ?? base.stats,
     achievements: earned ?? base.achievements,
     lastSeen: lastSeen ?? base.lastSeen,
+    difficulty: (difficulty as Difficulty | undefined) ?? base.difficulty,
   }
 }
 

@@ -297,6 +297,14 @@ export const contracts: Readonly<Record<string, Contract>> = {
   },
 }
 
+export const difficulties = {
+  detente: { name: 'Détente', price: 0.85, penalty: 0.5, incident: 0.5 },
+  standard: { name: 'Standard', price: 1, penalty: 1, incident: 1 },
+  expert: { name: 'Expert', price: 1.25, penalty: 1.5, incident: 1.5 },
+} as const
+
+export type Difficulty = keyof typeof difficulties
+
 export const tuning = {
   baseCooling: 4,
   baseBandwidth: 50,

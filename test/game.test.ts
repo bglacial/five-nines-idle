@@ -9,6 +9,7 @@ import type { GameState } from '../src/game/game.ts'
 import {
   activate,
   buy,
+  buyMany,
   catchUp,
   checkAchievements,
   clickRequest,
@@ -718,6 +719,93 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
   assert.ok(reborn.parts >= 9)
   for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
   assert.deepEqual(reborn.stats, crowned.stats)
+})
+
+test('les talents dépensent des étincelles et modifient l’économie', () => {
+  const state = { ...newGame(), inventory: { pc: 1 }, contracts: ['blog'] }
+  assert.equal(economy(state).cooling, 4)
+  const cooled = economy({ ...state, talents: { thermique: 1 } })
+  assert.ok(Math.abs(cooled.cooling - 4.32) < 1e-9)
+  const isolated = economy({ ...state, talents: { isolation: 1 } })
+  assert.ok(Math.abs(isolated.electricity - 0.752) < 1e-9)
+
+  const sla = {
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
+    incident: { id: 'pic', left: 10 },
+  }
+  assert.equal(economy({ ...sla, talents: { diplomatie: 1 } }).penalties, 159)
+
+  let bought = buyTalent({ ...newGame(), sparks: 2 }, 'thermique')
+  assert.equal(bought.talents.thermique, 1)
+  assert.equal(bought.sparks, 1)
+  assert.equal(buyTalent(bought, 'thermique'), bought)
+  bought = buyTalent({ ...newGame(), sparks: 3 }, 'thermique')
+  assert.equal(bought.talents.thermique, 1)
+  assert.equal(bought.sparks, 3)
+  const rich = buyTalent(buyTalent(buyTalent({ ...newGame(), sparks: 6 }, 'thermique'), 'thermique'), 'thermique')
+  assert.equal(rich.talents.thermique, 3)
+  assert.equal(rich.sparks, 0)
+  assert.equal(buyTalent(rich, 'thermique'), rich)
+
+  const capped = catchUp({ ...newGame(), inventory: { pc: 3 }, contracts: ['blog'], talents: { reprise: 1 } }, 10_000)
+  assert.equal(capped.seconds, 5_400)
+})
+
+test('le prestige verse des étincelles et conserve les talents', () => {
+  const crowned = {
+    ...newGame(),
+    datacenterReady: true,
+    parts: 9,
+    sparks: 2,
+    talents: { prudence: 2 },
+    stats: { clicks: 0, earned: 40_000_000_000, seconds: 0, incidents: 0 },
+  }
+  const reborn = doPrestige(crowned)
+  assert.equal(reborn.sparks, 5)
+  assert.deepEqual(reborn.talents, { prudence: 2 })
+  assert.equal(reborn.parts, 12)
+})
+
+test('les difficultés recolorent prix, pénalités et chance d’incident', () => {
+  const standard = { ...newGame(), balance: 100_000 * scale }
+  assert.equal(getOffer(standard, 'pc')!.price, 30)
+  const expert = { ...standard, difficulty: 'expert' as const }
+  assert.equal(getOffer(expert, 'pc')!.price, 38)
+  const detente = { ...standard, difficulty: 'detente' as const }
+  assert.equal(getOffer(detente, 'pc')!.price, 26)
+  assert.equal(getOffer(detente, 'fan')!.price, 77)
+
+  const sla = {
+    ...newGame(),
+    roomReady: true,
+    datacenterReady: true,
+    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
+  }
+  assert.equal(economy(sla).penalties, 0)
+  const stressed = { ...sla, incident: { id: 'pic', left: 10 } }
+  assert.equal(economy({ ...stressed, difficulty: 'standard' as const }).penalties, 177)
+  assert.equal(economy({ ...stressed, difficulty: 'detente' as const }).penalties, 89)
+  assert.equal(economy({ ...stressed, difficulty: 'expert' as const }).penalties, 266)
+})
+
+test('buyMany achète jusqu’à épuisement du solde sans muter l’inventaire refusé', () => {
+  const state = { ...newGame(), balance: 30 * scale + 60 * scale }
+  const ten = buyMany(state, 'pc', 10)
+  assert.equal(ten.bought, 2)
+  assert.equal(ten.state.inventory.pc, 2)
+  assert.equal(ten.state.balance, 0)
+  const poorState = { ...newGame(), balance: 10 * scale }
+  const poor = buyMany(poorState, 'pc', 5)
+  assert.equal(poor.bought, 0)
+  assert.equal(poor.state, poorState)
+  assert.equal(buyMany(state, 'inconnu', 3).bought, 0)
+  const capped = buyMany({ ...newGame(), balance: 10_000_000 * scale }, 'fan', 3)
+  assert.equal(capped.bought, 3)
 })
 
 test('le journal couvre chaque jalon dans l’ordre', () => {

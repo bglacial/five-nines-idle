@@ -1,6 +1,6 @@
 import { achievements } from '../content/achievements.ts'
-import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
-import type { Requirement } from '../content/catalog.ts'
+import { contracts, difficulties, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
+import type { Difficulty, Requirement } from '../content/catalog.ts'
 
 export const scale = 1_000
 export const serviceScale = 10_000
@@ -25,6 +25,7 @@ export type GameState = Readonly<{
   stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number }>
   achievements: readonly string[]
   lastSeen: number | null
+  difficulty: Difficulty
 }>
 
 export function newGame(): GameState {
@@ -48,6 +49,7 @@ export function newGame(): GameState {
     stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 },
     achievements: [],
     lastSeen: null,
+    difficulty: 'standard',
   }
 }
 
@@ -85,7 +87,10 @@ export function getOffer(state: GameState, id: string) {
   if (!purchase) return undefined
 
   const owned = machine ? (state.inventory[id] ?? 0) : Number(state.upgrades.includes(id))
-  const price = machine ? Math.ceil(machine.price * machine.growth ** owned) : purchase.price
+  const difficulty = difficulties[state.difficulty]
+  const price = machine
+    ? Math.ceil(machine.price * machine.growth ** owned * difficulty.price)
+    : Math.ceil(purchase.price * difficulty.price)
   const requirement = missingRequirement(state, purchase.requirements)
   const sold = Boolean(upgrade && owned)
   const affordable = state.balance >= price * scale
@@ -171,7 +176,7 @@ export function economy(state: GameState, sampleService = false) {
     return { id, delivered, revenue, history, quality, penalty, qualified, bonus }
   })
   const revenue = services.reduce((total, service) => total + service.revenue, 0)
-  const penalties = services.reduce((total, service) => total + service.penalty, 0)
+  const penalties = Math.round(services.reduce((total, service) => total + service.penalty, 0) * difficulties[state.difficulty].penalty)
   const electricity = machineElectricity + otherElectricity
   const profit = Math.round((revenue - electricity - penalties) * scale) / scale
 
@@ -268,6 +273,18 @@ export function buy(state: GameState, id: string): GameState {
   return grantAchievements(next)
 }
 
+export function buyMany(state: GameState, id: string, count: number): { state: GameState; bought: number } {
+  let next = state
+  let bought = 0
+  for (let i = 0; i < count; i++) {
+    const offer = getOffer(next, id)
+    if (!offer || offer.sold || offer.requirement || !offer.affordable) break
+    next = buy(next, id)
+    bought++
+  }
+  return { state: next, bought }
+}
+
 export function activate(state: GameState, id: string): GameState {
   const contract = Object.hasOwn(contracts, id) ? contracts[id] : undefined
   if (!contract || state.contracts.includes(id) || missingRequirement(state, contract.requirements)) return state
@@ -342,7 +359,8 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
   if (state.incidentCooldown > 0) {
     return { incident: null, incidentCooldown: state.incidentCooldown - 1, incidents: state.stats.incidents }
   }
-  if (state.contracts.length < 2 || demand + inferenceDemand === 0 || rng() >= tuning.incidentChance) {
+  const chance = tuning.incidentChance * difficulties[state.difficulty].incident
+  if (state.contracts.length < 2 || demand + inferenceDemand === 0 || rng() >= chance) {
     return { incident: null, incidentCooldown: 0, incidents: state.stats.incidents }
   }
   const pool = Object.entries(incidents)

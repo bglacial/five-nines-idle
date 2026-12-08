@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
-import { activate, buy, catchUp, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
+import { activate, buy, catchUp, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, signedShare, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
 
 test('le clic finance le premier PC, le contrat met la production en route', () => {
   let state = newGame()
@@ -219,7 +219,7 @@ test('le rattrapage hors-ligne est plafonné et ne verse pas de perte', () => {
 })
 
 test('le prestige redistribue les parts et relance une carrière propre', () => {
-  const locked = { ...newGame(), stats: { ...newGame().stats, earned: 1_000_000 } }
+  const locked = { ...newGame(), stats: { ...newGame().stats, earned: 1_000_000_000 } }
   assert.equal(doPrestige(locked), locked)
 
   const rich = {
@@ -227,7 +227,7 @@ test('le prestige redistribue les parts et relance une carrière propre', () => 
     balance: 500_000 * scale, traffic: 50_000 * scale,
     inventory: { pc: 3, rack: 1, fan: 2 }, contracts: ['blog', 'shop'], upgrades: ['cpu'],
     achievements: ['first-pc'],
-    stats: { clicks: 10, earned: 1_000_000, seconds: 500, incidents: 0 },
+    stats: { clicks: 10, earned: 1_000_000_000, seconds: 500, incidents: 0 },
   }
   assert.equal(prestigeParts(rich), 3)
   assert.equal(prestigeGain(rich), 3)
@@ -510,6 +510,80 @@ test('le catalogue est cohérent et les prérequis matériels sont acycliques', 
     }
     visit(id, item)
   }
+})
+
+test('la prévision avant signature distingue les bassins classique et inférence', () => {
+  const base = { ...newGame(), inventory: { pc: 7, rack: 1, fan: 2 }, contracts: ['blog', 'shop'] }
+  const stats = economy(base)
+  const classical = signedShare(stats, contracts.video)
+  assert.ok(Math.abs(classical - Math.min(stats.effective, stats.bandwidth) / (stats.demand + 32)) < 1e-9)
+  assert.equal(signedShare(stats, contracts.generative), 0)
+
+  const cooled = economy({
+    ...base,
+    inventory: { ...base.inventory, 'gpu-cluster': 2, 'industrial-cooling': 3, 'liquid-cooling': 2 },
+    contracts: ['blog', 'shop', 'chatbot'],
+  })
+  const partial = signedShare(cooled, contracts.generative)
+  assert.ok(Math.abs(partial - 80 / 85) < 1e-9)
+})
+
+test('stats.earned cumule les millièmes sans dérive', () => {
+  const state = { ...newGame(), inventory: { pc: 3 }, contracts: ['blog'] }
+  const start = state.stats.earned
+  let next = state
+  for (let i = 0; i < 100; i++) next = tick(next, () => 1)
+  assert.equal(next.stats.earned - start, 260_000)
+})
+
+test('un pic de trafic facture le trafic supplémentaire quand la capacité suit', () => {
+  const state = { ...newGame(), inventory: { pc: 12, fan: 3 }, contracts: ['blog', 'shop'] }
+  const calm = economy(state)
+  const peak = economy({ ...state, incident: { id: 'pic', left: 10 } })
+  assert.equal(calm.served, 18)
+  assert.ok(Math.abs(peak.served - 23.4) < 1e-9)
+  assert.ok(Math.abs(peak.services.find(({ id }) => id === 'blog').revenue - 6.5) < 1e-9)
+  assert.equal(calm.services.find(({ id }) => id === 'blog').revenue, 5)
+})
+
+test('un incident pendant une fenêtre SLA échantillonne quand même et pénalise si le seuil tombe', () => {
+  const state = {
+    ...newGame(), roomReady: true, datacenterReady: true,
+    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
+  }
+  const calm = tick(state, () => 1)
+  assert.equal(calm.serviceHistory.backup?.length, 1)
+  assert.equal(economy(calm).penalties, 0)
+  // Un pic de trafic pendant la fenêtre : l'échantillonnage continue, la qualité chute et la pénalité s'applique.
+  let sampled = tick({ ...state, incident: { id: 'pic', left: 120 } }, () => 1)
+  assert.equal(sampled.serviceHistory.backup?.length, 1)
+  for (let i = 1; i < tuning.serviceWindow; i++) {
+    sampled = tick({ ...sampled, incident: { id: 'pic', left: 120 } }, () => 1)
+  }
+  const backup = sampled.serviceHistory.backup
+  assert.equal(backup.length, tuning.serviceWindow)
+  assert.ok(backup.every((sample) => sample < 10_000))
+  assert.ok(economy(sampled).penalties > 0)
+})
+
+test('le prestige après victoire remet les ères à zéro mais garde succès, parts et records', () => {
+  const crowned = {
+    ...newGame(), roomReady: true, datacenterReady: true, aiReady: true, victory: true,
+    balance: 900_000 * scale, parts: 9, prestiges: 2,
+    achievements: ['victory', 'parts-10'],
+    stats: { clicks: 400, earned: 40_000_000_000, seconds: 20_000, incidents: 11 },
+  }
+  const reborn = doPrestige(crowned)
+  assert.equal(reborn.victory, false)
+  assert.equal(reborn.aiReady, false)
+  assert.equal(reborn.datacenterReady, false)
+  assert.equal(reborn.roomReady, false)
+  assert.equal(reborn.balance, 0)
+  assert.equal(reborn.prestiges, 3)
+  assert.ok(reborn.parts >= 9)
+  for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
+  assert.deepEqual(reborn.stats, crowned.stats)
 })
 
 test('les incidents sont bornés, pesés et porteurs d’au moins un multiplicateur', () => {

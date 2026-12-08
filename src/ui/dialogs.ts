@@ -121,7 +121,7 @@ export function createDialogs(handlers: {
       stat('Requêtes servies au total', format(state.traffic / scale))
       stat('Temps de jeu visible', clock(state.stats.seconds))
       stat('Incidents subis', format(state.stats.incidents))
-      stat('Crédits gagnés à jamais', format(state.stats.earned))
+      stat('Crédits gagnés à jamais', format(state.stats.earned / scale))
       stat('Carrières en bourse', format(state.prestiges))
       stat('Parts détenues', format(state.parts))
       stat('Succès', `${state.achievements.length} / ${achievements.length}`)

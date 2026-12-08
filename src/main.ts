@@ -20,7 +20,7 @@ const storage = {
   setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
 }
 
-type Run = { def: Challenge; state: GameState; elapsed: number; startedAt: number }
+type Run = { def: Challenge; state: GameState; elapsed: number; startedAt: number; pausedAt?: number }
 
 function startGame(ownsSave: boolean) {
   const loaded = loadGame(storage)
@@ -105,12 +105,15 @@ function startGame(ownsSave: boolean) {
       view.say(`Incident. ${definition.name}. ${definition.message}`)
       sound.play('incident')
     }
-    for (const id of next.achievements) {
-      if (prev.achievements.includes(id)) continue
-      const achievement = achievements.find((entry) => entry.id === id)
-      if (achievement) {
-        view.toast(`Succès : ${achievement.name}`, achievement.hint)
-        sound.play('achievement')
+    // Les succès d'un défi restent dans le défi : seule la carrière les mérite.
+    if (!run) {
+      for (const id of next.achievements) {
+        if (prev.achievements.includes(id)) continue
+        const achievement = achievements.find((entry) => entry.id === id)
+        if (achievement) {
+          view.toast(`Succès : ${achievement.name}`, achievement.hint)
+          sound.play('achievement')
+        }
       }
     }
     if (!prev.victory && next.victory) dialogs.showVictory(next)
@@ -166,22 +169,20 @@ function startGame(ownsSave: boolean) {
 
   function finishChallenge(success: boolean) {
     if (!run) return
-    const { def, state: played, elapsed } = run
+    const { def, elapsed } = run
     run = null
-    const merged: GameState = { ...career, achievements: [...new Set([...career.achievements, ...played.achievements])] }
     if (success) {
       const best = records[def.id]
       if (best === undefined || elapsed < best) {
         records = { ...records, [def.id]: elapsed }
         saveRecords(storage, records)
       }
-      career = unlockAchievement(merged, 'challenge-1')
+      career = unlockAchievement(career, 'challenge-1')
       if (challenges.every((entry) => records[entry.id] !== undefined)) career = unlockAchievement(career, 'challenge-all')
       sound.play('milestone')
       view.toast('Défi réussi', `${def.name} bouclé en ${elapsed} s.`)
       view.say(`Défi réussi. ${def.name} en ${elapsed} secondes.`)
     } else {
-      career = merged
       sound.play('error')
       view.toast('Défi terminé', `${def.name} : retour à la carrière.`)
       view.say(`Défi terminé. ${def.name} : retour à la carrière.`)
@@ -290,8 +291,17 @@ function startGame(ownsSave: boolean) {
 
   function updateVisibility() {
     clock.suspend()
-    if (document.hidden) persist()
-    else clock.update(performance.now())
+    if (document.hidden) {
+      persist()
+      // Le chrono d'un défi s'arrête avec l'onglet, comme la production de carrière.
+      if (run) run.pausedAt = performance.now()
+    } else {
+      if (run?.pausedAt !== undefined) {
+        run.startedAt += performance.now() - run.pausedAt
+        run.pausedAt = undefined
+      }
+      clock.update(performance.now())
+    }
   }
 
   document.addEventListener('visibilitychange', updateVisibility)
@@ -308,10 +318,9 @@ function startGame(ownsSave: boolean) {
     const away = (Date.now() - state.lastSeen) / 1000
     if (away >= 60) {
       const caught = catchUp(state, away)
-      if (caught.earned > 0) {
-        state = unlockAchievement(caught.state, 'offline')
-        dialogs.showOffline(caught.seconds, caught.earned)
-      }
+      career = unlockAchievement(caught.state, 'offline')
+      state = career
+      if (caught.earned > 0) dialogs.showOffline(caught.seconds, caught.earned)
     }
   }
 

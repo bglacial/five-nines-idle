@@ -1,6 +1,6 @@
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
-import { aiConditions, certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale } from '../game/game.ts'
+import { aiConditions, certifiedServices, economy, getOffer, missingRequirement, roomConditions, scale, serviceScale, signedShare } from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
 
 const numbers = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
@@ -291,7 +291,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
       : volume
     const offer = row(contract.name, id, effect, 'contract', (pointer) => onContract(id, pointer))
     element(sla ? 'pro-contracts' : 'contracts').append(offer.item)
-    return { ...offer, id, ...contract, demand }
+    return { ...offer, id, ...contract, demand, def: contract }
   })
 
   const stationViews = stations.map((station) => {
@@ -363,7 +363,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
         update(value, offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
           reason, !offer.sold && reason === '', offer.sold, offer.sold ? 0 : offer.owned)
       }
-      for (const { id, name, demand, sla, requirements, update } of clients) {
+      for (const { id, name, demand, sla, requirements, update, def } of clients) {
         const signed = state.contracts.includes(id)
         const requirement = missingRequirement(state, requirements)
         if (!sla || (!signed && requirement)) {
@@ -379,7 +379,8 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
             const bonus = state.awardedContracts.includes(id) ? ' · Prime encaissée' : ''
             update('Suspendre', `Suspendre ${name}`, `${measure} · ${quality}${charge}${bonus}`, true, true, 0, service.penalty > 0)
           } else {
-            const share = Math.min(1, stats.limit / (stats.demand + demand))
+            // La prévision suit le bassin du contrat : capacité classique + réseau, ou inférence GPU + thermique.
+            const share = signedShare(stats, def)
             const risk = Math.floor(share * serviceScale) < sla.target * 100
             const request = `${signed ? 'En pause · ' : ''}Prévision : ${format(demand * share)} / ${format(demand)} req/s`
             const charge = risk ? ` · risque de −${credits(sla.penalty)}/s` : ''

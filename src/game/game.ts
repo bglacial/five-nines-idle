@@ -130,10 +130,16 @@ export function economy(state: GameState, sampleService = false) {
   const shareInference = inferenceDemand > 0 ? inferenceServed / inferenceDemand : 0
   const sample = Math.floor(share * serviceScale)
   const revenueMultiplier = 1 + tuning.prestigeBonus * state.parts
+  // Un pic de trafic augmente la demande engagée mais pas le débit servi : le trafic
+  // supplémentaire n'est facturé qu'autant qu'il est réellement livré.
+  const baseDemand = demand / trafficBoost
+  const baseInference = inferenceDemand / trafficBoost
   const services = active.map((id) => {
     const contract = contracts[id]!
     const inference = contract.inference ?? 0
-    const delivered = inference > 0 ? inference * shareInference : (contract.demand ?? 0) * share
+    const delivered = inference > 0
+      ? inference * (baseInference > 0 ? inferenceServed / baseInference : 0)
+      : (contract.demand ?? 0) * (baseDemand > 0 ? served / baseDemand : 0)
     const revenue = Math.round(delivered * (contract.rate ?? tuning.creditsPerRequest) * revenueMultiplier * 10_000) / 10_000
     const contractSample = inference > 0 ? Math.floor(shareInference * serviceScale) : sample
     let history = state.serviceHistory[id] ?? []
@@ -153,6 +159,16 @@ export function economy(state: GameState, sampleService = false) {
     capacity, inferenceCapacity, cooling, heat, manual, demand, inferenceDemand, effective, bandwidth, limit, served,
     inferenceServed, electricity, profit, penalties, services, revenueMultiplier,
   }
+}
+
+export function signedShare(stats: ReturnType<typeof economy>, contract: { demand?: number; inference?: number }) {
+  const thermal = stats.heat > stats.cooling ? stats.cooling / stats.heat : 1
+  if (contract.inference) {
+    const total = stats.inferenceDemand + contract.inference
+    return total > 0 ? Math.min(stats.inferenceCapacity * thermal, total) / total : 1
+  }
+  const total = stats.demand + (contract.demand ?? 0)
+  return total > 0 ? Math.min(Math.min(stats.effective, stats.bandwidth), total) / total : 1
 }
 
 export function certifiedServices(stats: ReturnType<typeof economy>) {
@@ -238,13 +254,14 @@ export function catchUp(state: GameState, seconds: number): { state: GameState; 
   const earned = Math.round(profit * tuning.offlineEfficiency)
   next = {
     ...next, traffic: add(next.traffic, served),
-    stats: { ...next.stats, earned: next.stats.earned + earned },
+    stats: { ...next.stats, earned: next.stats.earned + Math.round(profit * tuning.offlineEfficiency * scale) },
   }
   return { state: grantAchievements(next), earned, seconds: capped }
 }
 
 export function prestigeParts(state: GameState) {
-  return Math.floor(Math.cbrt(state.stats.earned / 20_000))
+  // stats.earned est tenu en millièmes de crédit comme le solde.
+  return Math.floor(Math.cbrt(state.stats.earned / 20_000_000))
 }
 
 export function prestigeGain(state: GameState) {
@@ -320,7 +337,7 @@ export function tick(state: GameState, rng: () => number = Math.random): GameSta
     incident: flow.incident, incidentCooldown: flow.incidentCooldown,
     stats: {
       ...state.stats, seconds: state.stats.seconds + 1, incidents: flow.incidents,
-      earned: Math.round(state.stats.earned + Math.max(0, stats.profit) + bonus / scale),
+      earned: state.stats.earned + Math.round(Math.max(0, stats.profit) * scale) + bonus,
     },
   }
   return grantAchievements(next, stats)

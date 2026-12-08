@@ -58,7 +58,7 @@ La capacité d'inférence (req/s GPU) se sert indépendamment de la capacité cl
 
 - Le catalogue et les paramètres de jeu se trouvent dans [`src/content/catalog.ts`](src/content/catalog.ts). Les prix et prérequis sont lus par le moteur et l’interface.
 - Le moteur et l’horloge sont dans [`src/game/`](src/game/). Les montants sont conservés en millièmes de crédit. Le moteur reste indépendant du DOM.
-- La sauvegarde JSON versionnée est gérée par [`src/save.ts`](src/save.ts). Les sauvegardes de version 1 se chargent avec leur progression et passent en version 2 à la prochaine écriture. Lorsqu’une sauvegarde est illisible ou incompatible, la session de secours préserve l’original jusqu’à la réinitialisation confirmée.
+- La sauvegarde JSON versionnée est gérée par [`src/save.ts`](src/save.ts). Les anciennes versions se chargent avec leur progression et migrent au schéma courant à la première écriture. Lorsqu’une sauvegarde est illisible ou incompatible, la session de secours préserve l’original jusqu’à la réinitialisation confirmée.
 - Deux parcours automatisés atteignent la salle serveur en **17 min 49 s** et **19 min 41 s**, puis le datacenter en **34 min 49 s** et **44 min 34 s** ; un troisième parcourt les cinq ères jusqu'à la victoire en **86 min 43 s**. Il s'agit de temps de simulation avec un achat dès que les conditions sont remplies.
 - La sauvegarde est en schéma 3 : les formats 1 et 2 se chargent avec leurs progrès et migrent à la première écriture. Les records de défis et la préférence son vivent dans `racktopia.records` et `racktopia.settings`.
 

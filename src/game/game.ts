@@ -55,6 +55,7 @@ export function getOffer(state: GameState, id: string) {
 
 export function economy(state: GameState, sampleService = false) {
   let capacity = 0
+  let inferenceCapacity = 0
   let cooling: number = tuning.baseCooling
   let heat = 0
   let machineElectricity = 0
@@ -65,10 +66,11 @@ export function economy(state: GameState, sampleService = false) {
   for (const [id, item] of Object.entries(equipment)) {
     const quantity = state.inventory[id] ?? 0
     capacity += quantity * item.capacity
+    inferenceCapacity += quantity * (item.inference ?? 0)
     heat += quantity * item.heat
     cooling += quantity * item.cooling
     bandwidth += quantity * (item.bandwidth ?? 0)
-    if (item.capacity > 0) machineElectricity += quantity * item.electricity
+    if (item.capacity > 0 || (item.inference ?? 0) > 0) machineElectricity += quantity * item.electricity
     else otherElectricity += quantity * item.electricity
   }
 
@@ -76,24 +78,35 @@ export function economy(state: GameState, sampleService = false) {
     const effect = upgrades[id]?.effect
     if (!effect) continue
     if ('manual' in effect) manual += effect.manual
-    if ('capacityMultiplier' in effect) capacity *= effect.capacityMultiplier
+    if ('capacityMultiplier' in effect) {
+      capacity *= effect.capacityMultiplier
+      inferenceCapacity *= effect.capacityMultiplier
+    }
     if ('electricityMultiplier' in effect) machineElectricity *= effect.electricityMultiplier
   }
 
   const active = state.contracts.filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
   const demand = active.reduce((total, id) => total + (contracts[id]!.demand ?? 0), 0)
-  const effective = capacity * (heat > cooling ? cooling / heat : 1)
+  const inferenceDemand = active.reduce((total, id) => total + (contracts[id]!.inference ?? 0), 0)
+  const thermal = heat > cooling ? cooling / heat : 1
+  const effective = capacity * thermal
+  const inferenceEffective = inferenceCapacity * thermal
   const limit = Math.min(effective, bandwidth)
   const served = Math.min(demand, limit)
   const share = demand > 0 ? served / demand : 0
+  const inferenceServed = Math.min(inferenceDemand, inferenceEffective)
+  const shareInference = inferenceDemand > 0 ? inferenceServed / inferenceDemand : 0
   const sample = Math.floor(share * serviceScale)
+  const revenueMultiplier = 1 + tuning.prestigeBonus * state.parts
   const services = active.map((id) => {
     const contract = contracts[id]!
-    const delivered = (contract.demand ?? 0) * share
-    const revenue = delivered * (contract.rate ?? tuning.creditsPerRequest)
+    const inference = contract.inference ?? 0
+    const delivered = inference > 0 ? inference * shareInference : (contract.demand ?? 0) * share
+    const revenue = Math.round(delivered * (contract.rate ?? tuning.creditsPerRequest) * revenueMultiplier * 10_000) / 10_000
+    const contractSample = inference > 0 ? Math.floor(shareInference * serviceScale) : sample
     let history = state.serviceHistory[id] ?? []
-    if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), sample]
-    const quality = history.length ? Math.floor(history.reduce((total, rate) => total + rate, 0) / history.length) : sample
+    if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), contractSample]
+    const quality = history.length ? Math.floor(history.reduce((total, rate) => total + rate, 0) / history.length) : contractSample
     const penalty = contract.sla && quality < contract.sla.target * 100 ? contract.sla.penalty : 0
     const qualified = history.length === tuning.serviceWindow && penalty === 0
     const bonus = qualified && !state.awardedContracts.includes(id) ? contract.sla?.bonus ?? 0 : 0
@@ -104,7 +117,10 @@ export function economy(state: GameState, sampleService = false) {
   const electricity = machineElectricity + otherElectricity
   const profit = Math.round((revenue - electricity - penalties) * scale) / scale
 
-  return { capacity, cooling, heat, manual, demand, effective, bandwidth, limit, served, electricity, profit, penalties, services }
+  return {
+    capacity, inferenceCapacity, cooling, heat, manual, demand, inferenceDemand, effective, bandwidth, limit, served,
+    inferenceServed, electricity, profit, penalties, services, revenueMultiplier,
+  }
 }
 
 export function certifiedServices(stats: ReturnType<typeof economy>) {

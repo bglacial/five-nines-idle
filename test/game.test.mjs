@@ -109,6 +109,39 @@ test('le réseau répartit le débit au prorata et le contrat sort de pénalité
   assert.equal(tick(recovered).balance - recovered.balance, economy(recovered).profit * scale)
 })
 
+test('la capacité d’inférence sert les contrats IA et les parts majorent les recettes', () => {
+  const state = {
+    ...newGame(), roomReady: true, datacenterReady: true,
+    balance: 10_000_000 * scale, traffic: 500_000 * scale,
+    inventory: {
+      pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 3, 'dense-server': 2, 'liquid-cooling': 2,
+      uplink: 1, fiber: 1, 'gpu-cluster': 3, 'cryo-cooling': 1,
+    },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments', 'chatbot', 'generative'],
+  }
+  const stats = economy(state)
+  assert.equal(stats.inferenceDemand, 85)
+  assert.equal(stats.inferenceCapacity, 120)
+  assert.equal(stats.inferenceServed, 85)
+  assert.equal(stats.served, 180)
+  assert.equal(stats.revenueMultiplier, 1)
+  const revenueOf = (id) => stats.services.find(({ id: service }) => service === id).revenue
+  assert.equal(revenueOf('chatbot'), 75)
+  assert.equal(revenueOf('generative'), 270)
+  assert.equal(revenueOf('payments'), 121)
+
+  const boosted = economy({ ...state, parts: 4 })
+  assert.equal(boosted.revenueMultiplier, 1.2)
+  assert.equal(boosted.services.find(({ id }) => id === 'chatbot').revenue, 90)
+  assert.equal(boosted.services.find(({ id }) => id === 'payments').revenue, 145.2)
+
+  const bare = economy({ ...state, inventory: { ...state.inventory, 'gpu-cluster': 0, 'cryo-cooling': 0 } })
+  assert.equal(bare.inferenceCapacity, 0)
+  assert.equal(bare.inferenceServed, 0)
+  assert.equal(bare.services.find(({ id }) => id === 'chatbot').revenue, 0)
+  assert.equal(bare.served, 180)
+})
+
 test('la certification Datacenter exige trois fenêtres conformes et verse une seule prime', () => {
   let state = {
     ...newGame(), roomReady: true,

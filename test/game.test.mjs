@@ -142,6 +142,40 @@ test('la capacité d’inférence sert les contrats IA et les parts majorent les
   assert.equal(bare.served, 180)
 })
 
+test('les jalons Empire de l’IA et Cloud orbital se déclenchent une seule fois avec prime', () => {
+  const base = {
+    ...newGame(), roomReady: true, datacenterReady: true,
+    balance: 1_000_000 * scale,
+    inventory: {
+      pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 3, 'dense-server': 2, 'liquid-cooling': 2,
+      uplink: 1, fiber: 1, 'gpu-cluster': 3, 'cryo-cooling': 2,
+    },
+    contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments', 'chatbot', 'generative'],
+  }
+  const gated = { ...base, datacenterReady: false }
+  assert.equal(tick(gated).aiReady, false)
+
+  const certified = tick(base)
+  assert.equal(certified.aiReady, true)
+  const milli = (value) => Math.round(value * scale)
+  const profit = milli(economy(certified).profit)
+  assert.equal(certified.balance - base.balance, profit + 50_000 * scale)
+  const again = tick(certified)
+  assert.equal(again.aiReady, true)
+  assert.equal(again.balance - certified.balance, profit)
+
+  const orbital = {
+    ...certified,
+    inventory: { ...certified.inventory, 'orbital-module': 2, 'laser-link': 1 },
+    contracts: [...certified.contracts, 'deepspace'],
+  }
+  assert.equal(economy(orbital).served, 480)
+  const crowned = tick(orbital)
+  assert.equal(crowned.victory, true)
+  assert.equal(crowned.balance - orbital.balance, milli(economy(crowned).profit) + 100_000 * scale)
+  assert.equal(tick(crowned).victory, true)
+})
+
 test('la certification Datacenter exige trois fenêtres conformes et verse une seule prime', () => {
   let state = {
     ...newGame(), roomReady: true,

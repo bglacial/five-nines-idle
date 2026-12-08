@@ -127,6 +127,23 @@ export function certifiedServices(stats: ReturnType<typeof economy>) {
   return tuning.datacenterContracts.filter((id) => stats.services.some((service) => service.id === id && service.qualified)).length
 }
 
+export function aiConditions(state: GameState, stats = economy(state)) {
+  return {
+    clusters: (state.inventory[tuning.aiEquipment] ?? 0) >= tuning.aiQuantity,
+    contracts: tuning.aiContracts.every((id) => state.contracts.includes(id)),
+    served: stats.inferenceDemand > 0 && stats.inferenceServed === stats.inferenceDemand,
+    profitable: stats.profit > 0,
+  }
+}
+
+export function victoryConditions(state: GameState, stats = economy(state)) {
+  return {
+    contract: state.contracts.includes(tuning.victoryContract),
+    served: stats.demand > 0 && stats.served === stats.demand,
+    profitable: stats.profit > 0,
+  }
+}
+
 export function roomConditions(state: GameState, stats = economy(state)) {
   return {
     rack: Boolean(state.inventory[tuning.roomEquipment]),
@@ -183,13 +200,21 @@ export function tick(state: GameState): GameState {
     .map(({ id, history }) => [id, history]))
   const certify = !state.datacenterReady && state.roomReady && stats.served === stats.demand
     && stats.profit > 0 && certifiedServices(stats) === tuning.datacenterContracts.length
+  const aiNow = state.datacenterReady && !state.aiReady
+    && Object.values(aiConditions(state, stats)).every(Boolean)
+  const victoryNow = (state.aiReady || aiNow) && !state.victory
+    && Object.values(victoryConditions(state, stats)).every(Boolean)
   const rewards = stats.services.filter(({ bonus }) => bonus > 0)
-  const bonus = rewards.reduce((total, service) => total + service.bonus, certify ? tuning.datacenterReward : 0)
+  const bonus = rewards.reduce((total, service) => total + service.bonus,
+    (certify ? tuning.datacenterReward : 0) + (aiNow ? tuning.aiReward : 0) + (victoryNow ? tuning.victoryReward : 0))
   const balance = add(state.balance, stats.profit + bonus)
   const traffic = add(state.traffic, stats.served)
   if (balance === state.balance && traffic === state.traffic && Object.keys(serviceHistory).length === 0) return state
   return {
-    ...state, balance, traffic, serviceHistory, datacenterReady: state.datacenterReady || certify,
+    ...state, balance, traffic, serviceHistory,
+    datacenterReady: state.datacenterReady || certify,
+    aiReady: state.aiReady || aiNow,
+    victory: state.victory || victoryNow,
     awardedContracts: rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
   }
 }

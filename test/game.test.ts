@@ -4,6 +4,7 @@ import { contracts, equipment, incidents, tuning, upgrades } from '../src/conten
 import type { Requirement } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
+import { dailies, dailyFor } from '../src/content/dailies.ts'
 import { journal } from '../src/content/journal.ts'
 import type { GameState } from '../src/game/game.ts'
 import {
@@ -12,6 +13,8 @@ import {
   buyMany,
   buyTalent,
   catchUp,
+  rolloverDaily,
+  startDaily,
   checkAchievements,
   clickRequest,
   doPrestige,
@@ -286,7 +289,7 @@ test('le prestige redistribue les parts et relance une carrière propre', () => 
     contracts: ['blog', 'shop'],
     upgrades: ['cpu'],
     achievements: ['first-pc'],
-    stats: { clicks: 10, earned: 1_000_000_000, seconds: 500, incidents: 0 },
+    stats: { clicks: 10, earned: 1_000_000_000, seconds: 500, incidents: 0, dailies: 0 },
   }
   assert.equal(prestigeParts(rich), 3)
   assert.equal(prestigeGain(rich), 3)
@@ -708,7 +711,7 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
     parts: 9,
     prestiges: 2,
     achievements: ['victory', 'parts-10'],
-    stats: { clicks: 400, earned: 40_000_000_000, seconds: 20_000, incidents: 11 },
+    stats: { clicks: 400, earned: 40_000_000_000, seconds: 20_000, incidents: 11, dailies: 0 },
   }
   const reborn = doPrestige(crowned)
   assert.equal(reborn.victory, false)
@@ -720,6 +723,27 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
   assert.ok(reborn.parts >= 9)
   for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
   assert.deepEqual(reborn.stats, crowned.stats)
+})
+
+test('le contrat quotidien récompense le rendez-vous servi une seule fois', () => {
+  const date = '2026-12-08'
+  const daily = dailyFor(date)
+  assert.equal(dailyFor(date).id, daily.id)
+  assert.ok(dailies.some((entry) => entry.id === daily.id))
+
+  const base = { ...newGame(), inventory: { pc: 20, fan: 4 }, contracts: ['blog'] }
+  const started = startDaily(base, date)
+  assert.equal(started.daily?.date, date)
+  assert.equal(startDaily(started, date), started)
+  const done = tick(started, () => 1)
+  assert.equal(done.daily?.done, true)
+  assert.equal(done.stats.dailies, 1)
+  assert.equal(done.balance - started.balance, Math.round((economy(started).profit + daily.bonus) * scale))
+  const after = tick(done, () => 1)
+  assert.equal(after.balance - done.balance, Math.round(economy(done).profit * scale))
+  assert.ok(done.achievements.includes('quotidien'))
+  assert.equal(rolloverDaily(done, '2026-12-09').daily, null)
+  assert.equal(rolloverDaily(done, date), done)
 })
 
 test('les talents dépensent des étincelles et modifient l’économie', () => {
@@ -734,7 +758,17 @@ test('les talents dépensent des étincelles et modifient l’économie', () => 
     ...newGame(),
     roomReady: true,
     datacenterReady: true,
-    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    inventory: {
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 2,
+      'dense-server': 1,
+      'liquid-cooling': 1,
+      uplink: 1,
+      fiber: 1,
+    },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
     incident: { id: 'pic', left: 10 },
   }
@@ -763,7 +797,7 @@ test('le prestige verse des étincelles et conserve les talents', () => {
     parts: 9,
     sparks: 2,
     talents: { prudence: 2 },
-    stats: { clicks: 0, earned: 40_000_000_000, seconds: 0, incidents: 0 },
+    stats: { clicks: 0, earned: 40_000_000_000, seconds: 0, incidents: 0, dailies: 0 },
   }
   const reborn = doPrestige(crowned)
   assert.equal(reborn.sparks, 5)
@@ -784,7 +818,17 @@ test('les difficultés recolorent prix, pénalités et chance d’incident', () 
     ...newGame(),
     roomReady: true,
     datacenterReady: true,
-    inventory: { pc: 7, rack: 3, fan: 2, 'eco-server': 3, 'industrial-cooling': 2, 'dense-server': 1, 'liquid-cooling': 1, uplink: 1, fiber: 1 },
+    inventory: {
+      pc: 7,
+      rack: 3,
+      fan: 2,
+      'eco-server': 3,
+      'industrial-cooling': 2,
+      'dense-server': 1,
+      'liquid-cooling': 1,
+      uplink: 1,
+      fiber: 1,
+    },
     contracts: ['blog', 'shop', 'video', 'backup', 'live', 'payments'],
   }
   assert.equal(economy(sla).penalties, 0)

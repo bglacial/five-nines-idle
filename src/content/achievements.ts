@@ -162,6 +162,12 @@ export const achievements: readonly Achievement[] = [
     check: (_state, stats) => stats.served >= 180,
   },
   {
+    id: 'quotidien',
+    name: 'Rendez-vous tenu',
+    hint: 'Servir intégralement le contrat quotidien du jour.',
+    check: (state) => state.stats.dailies >= 1,
+  },
+  {
     id: 'pur-clic',
     name: 'La main du fondateur',
     hint: 'Certifier la salle serveur avec trois cents clics à la main.',

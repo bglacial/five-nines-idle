@@ -88,7 +88,7 @@ test('une sauvegarde v2 complète migrée vers v3 reçoit les défauts des ères
   assert.equal(state.prestiges, 0)
   assert.equal(state.incident, null)
   assert.equal(state.incidentCooldown, 0)
-  assert.deepEqual(state.stats, { clicks: 0, earned: 0, seconds: 0, incidents: 0 })
+  assert.deepEqual(state.stats, { clicks: 0, earned: 0, seconds: 0, incidents: 0, dailies: 0 })
   assert.deepEqual(state.achievements, [])
   assert.equal(state.lastSeen, null)
   assert.equal(economy(state).demand, 50)
@@ -112,7 +112,7 @@ test('une sauvegarde v3 avec incidents, succès et parts fait l’aller-retour c
     lastSeen: 1_760_000_000_000,
     incident: { id: 'canicule', left: 12 },
     incidentCooldown: 0,
-    stats: { clicks: 321, earned: 2_500_000, seconds: 9_000, incidents: 4 },
+    stats: { clicks: 321, earned: 2_500_000, seconds: 9_000, incidents: 4, dailies: 0 },
   }
   assert.equal(saveGame(storage, state), true)
   assert.deepEqual(loadGame(storage), { state })

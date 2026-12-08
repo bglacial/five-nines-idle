@@ -1,6 +1,7 @@
 import { achievements } from '../content/achievements.ts'
+import { dailyFor } from '../content/dailies.ts'
 import { contracts, difficulties, equipment, incidents, talents, tuning, upgrades } from '../content/catalog.ts'
-import type { Difficulty, Requirement, TalentId } from '../content/catalog.ts'
+import type { Contract, Difficulty, Requirement, TalentId } from '../content/catalog.ts'
 
 export const scale = 1_000
 export const serviceScale = 10_000
@@ -22,12 +23,13 @@ export type GameState = Readonly<{
   prestiges: number
   incident: Readonly<{ id: string; left: number }> | null
   incidentCooldown: number
-  stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number }>
+  stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number; dailies: number }>
   achievements: readonly string[]
   lastSeen: number | null
   difficulty: Difficulty
   sparks: number
   talents: Readonly<Partial<Record<TalentId, number>>>
+  daily: Readonly<{ date: string; served: number; done: boolean }> | null
 }>
 
 export function newGame(): GameState {
@@ -48,13 +50,23 @@ export function newGame(): GameState {
     prestiges: 0,
     incident: null,
     incidentCooldown: 0,
-    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 },
+    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0, dailies: 0 },
     achievements: [],
     lastSeen: null,
     difficulty: 'standard',
     sparks: 0,
     talents: {},
+    daily: null,
   }
+}
+
+export function startDaily(state: GameState, date: string): GameState {
+  if (state.daily?.date === date) return state
+  return { ...state, daily: { date, served: 0, done: false } }
+}
+
+export function rolloverDaily(state: GameState, date: string): GameState {
+  return state.daily && state.daily.date !== date ? { ...state, daily: null } : state
 }
 
 function talentLevel(state: GameState, id: TalentId) {
@@ -156,10 +168,17 @@ export function economy(state: GameState, sampleService = false) {
     otherElectricity *= incident.electricityMultiplier
   }
 
-  const active = state.contracts.filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
+  const dailyPool = state.daily && !state.daily.done ? dailyFor(state.daily.date) : undefined
+  const dailyDef: Contract | undefined = dailyPool
+    ? { name: dailyPool.name, demand: dailyPool.demand, rate: dailyPool.rate }
+    : undefined
+  const contractOf = (id: string) => (id === 'daily' ? dailyDef : contracts[id])
+  const active = state.contracts
+    .filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
+    .concat(dailyDef ? ['daily'] : [])
   const trafficBoost = incident?.demandMultiplier ?? 1
-  const demand = active.reduce((total, id) => total + (contracts[id]!.demand ?? 0), 0) * trafficBoost
-  const inferenceDemand = active.reduce((total, id) => total + (contracts[id]!.inference ?? 0), 0) * trafficBoost
+  const demand = active.reduce((total, id) => total + (contractOf(id)?.demand ?? 0), 0) * trafficBoost
+  const inferenceDemand = active.reduce((total, id) => total + (contractOf(id)?.inference ?? 0), 0) * trafficBoost
   const thermal = heat > cooling ? cooling / heat : 1
   const effective = capacity * thermal
   const inferenceEffective = inferenceCapacity * thermal
@@ -175,7 +194,7 @@ export function economy(state: GameState, sampleService = false) {
   const baseDemand = demand / trafficBoost
   const baseInference = inferenceDemand / trafficBoost
   const services = active.map((id) => {
-    const contract = contracts[id]!
+    const contract = contractOf(id)!
     const inference = contract.inference ?? 0
     const delivered =
       inference > 0
@@ -195,7 +214,11 @@ export function economy(state: GameState, sampleService = false) {
     return { id, delivered, revenue, history, quality, penalty, qualified, bonus }
   })
   const revenue = services.reduce((total, service) => total + service.revenue, 0)
-  const penalties = Math.round(services.reduce((total, service) => total + service.penalty, 0) * difficulties[state.difficulty].penalty * (1 - 0.1 * talentLevel(state, 'diplomatie')))
+  const penalties = Math.round(
+    services.reduce((total, service) => total + service.penalty, 0) *
+      difficulties[state.difficulty].penalty *
+      (1 - 0.1 * talentLevel(state, 'diplomatie')),
+  )
   const electricity = machineElectricity + otherElectricity
   const profit = Math.round((revenue - electricity - penalties) * scale) / scale
 
@@ -380,7 +403,8 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
   if (state.incidentCooldown > 0) {
     return { incident: null, incidentCooldown: state.incidentCooldown - 1, incidents: state.stats.incidents }
   }
-  const chance = tuning.incidentChance * difficulties[state.difficulty].incident * (1 - 0.2 * talentLevel(state, 'prudence'))
+  const chance =
+    tuning.incidentChance * difficulties[state.difficulty].incident * (1 - 0.2 * talentLevel(state, 'prudence'))
   if (state.contracts.length < 2 || demand + inferenceDemand === 0 || rng() >= chance) {
     return { incident: null, incidentCooldown: 0, incidents: state.stats.incidents }
   }
@@ -409,10 +433,26 @@ export function tick(state: GameState, rng: () => number = Math.random): GameSta
   const aiNow = state.datacenterReady && !state.aiReady && Object.values(aiConditions(state, stats)).every(Boolean)
   const victoryNow =
     (state.aiReady || aiNow) && !state.victory && Object.values(victoryConditions(state, stats)).every(Boolean)
+  let daily = state.daily
+  let dailyBonus = 0
+  if (daily && !daily.done) {
+    const service = stats.services.find(({ id }) => id === 'daily')
+    if (service) {
+      const servedTotal = daily.served + service.delivered
+      daily = { ...daily, served: servedTotal }
+      if (servedTotal >= dailyFor(daily.date).demand) {
+        daily = { ...daily, done: true }
+        dailyBonus = dailyFor(daily.date).bonus
+      }
+    }
+  }
   const rewards = stats.services.filter(({ bonus }) => bonus > 0)
   const bonus = rewards.reduce(
     (total, service) => total + service.bonus,
-    (certify ? tuning.datacenterReward : 0) + (aiNow ? tuning.aiReward : 0) + (victoryNow ? tuning.victoryReward : 0),
+    dailyBonus +
+      (certify ? tuning.datacenterReward : 0) +
+      (aiNow ? tuning.aiReward : 0) +
+      (victoryNow ? tuning.victoryReward : 0),
   )
   const balance = add(state.balance, stats.profit + bonus)
   const traffic = add(state.traffic, stats.served)
@@ -428,10 +468,12 @@ export function tick(state: GameState, rng: () => number = Math.random): GameSta
       rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
     incident: flow.incident,
     incidentCooldown: flow.incidentCooldown,
+    daily,
     stats: {
       ...state.stats,
       seconds: state.stats.seconds + 1,
       incidents: flow.incidents,
+      dailies: state.stats.dailies + (daily?.done && !state.daily?.done ? 1 : 0),
       earned: state.stats.earned + Math.round(Math.max(0, stats.profit) * scale) + bonus,
     },
   }

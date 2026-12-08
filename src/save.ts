@@ -79,7 +79,20 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
 }
 
 function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
-  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned, lastSeen, difficulty, sparks, talents: talentLevels } = data
+  const {
+    aiReady,
+    victory,
+    parts,
+    prestiges,
+    incident,
+    incidentCooldown,
+    stats,
+    achievements: earned,
+    lastSeen,
+    difficulty,
+    sparks,
+    talents: talentLevels,
+  } = data
   if (
     (aiReady !== undefined && typeof aiReady !== 'boolean') ||
     (lastSeen !== undefined && lastSeen !== null && !isCounter(lastSeen)) ||
@@ -110,10 +123,17 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
       !isCounter(stats.clicks) ||
       !isCounter(stats.earned) ||
       !isCounter(stats.seconds) ||
-      !isCounter(stats.incidents)
+      !isCounter(stats.incidents) ||
+      !isCounter(stats.dailies)
     )
       return undefined
-    counter = { clicks: stats.clicks, earned: stats.earned, seconds: stats.seconds, incidents: stats.incidents }
+    counter = {
+      clicks: stats.clicks,
+      earned: stats.earned,
+      seconds: stats.seconds,
+      incidents: stats.incidents,
+      dailies: stats.dailies,
+    }
   }
   return {
     ...base,

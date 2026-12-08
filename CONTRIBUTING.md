@@ -15,8 +15,17 @@ npm run typecheck    # tsc --noEmit sur src ET test
 npm test             # node:test sur test/*.test.ts (moteur, catalogue, horloge, sauvegardes, défis)
 npm run lint         # eslint (typescript-eslint recommended)
 npm run format:check # prettier --check
+npm run test:ui      # vitest + happy-dom : view, dialogues, i18n
+npm run test:e2e     # playwright : parcours, défi, régression visuelle
+npm run a11y         # audit axe-core sur quatre états d'interface
+npm run balance      # harnais d'équilibrage : temps de jalon par paramètre
+npm run verify       # enchaîne toutes les vérifications ci-dessus
 npm run build        # typecheck + vite build --base=./
 ```
+
+Un changement d'interface passe par `npm run verify` puis `npm run test:e2e` ; un changement
+d'équilibrage par `npm run balance`. Le service worker (`public/sw.js`) se met à jour en
+network-first sur la page : incrémente sa constante `CACHE` à chaque release d'assets.
 
 `npm run format` et `npm run lint:fix` réécrivent ce qui doit l'être. Le style est figé par `.prettierrc.json` : sans point-virgule, guillemets simples, largeur 120.
 

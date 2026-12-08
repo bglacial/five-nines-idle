@@ -273,6 +273,25 @@ export function saveGame(storage: SaveStorage, state: GameState) {
   }
 }
 
+export const localeKey = 'racktopia.locale'
+
+export function loadLocale(storage: SaveStorage): 'fr' | 'en' {
+  try {
+    const raw = storage.getItem(localeKey)
+    return raw === 'en' ? 'en' : 'fr'
+  } catch {
+    return 'fr'
+  }
+}
+
+export function saveLocale(storage: SaveStorage, locale: 'fr' | 'en') {
+  try {
+    storage.setItem(localeKey, locale)
+  } catch {
+    // The preference simply is not kept.
+  }
+}
+
 export const settingsKey = 'racktopia.settings'
 export const recordsKey = 'racktopia.records'
 

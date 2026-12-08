@@ -63,6 +63,9 @@ const dictionaries = {
     'bulk.label': 'Achat ×{count}',
     'bulk.hint': 'Raccourcis : 1 · 2 · 3 · M',
     'locale.label': 'Langue',
+    'msg.missing': 'Il manque {amount}',
+    'daily.running': 'En cours',
+    'daily.done': 'Terminé',
   },
   en: {
     'top.challenges': 'Challenges',
@@ -123,6 +126,9 @@ const dictionaries = {
     'bulk.label': 'Buy ×{count}',
     'bulk.hint': 'Shortcuts: 1 · 2 · 3 · M',
     'locale.label': 'Language',
+    'msg.missing': 'Missing {amount}',
+    'daily.running': 'In progress',
+    'daily.done': 'Completed',
   },
 } as const
 

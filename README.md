@@ -61,7 +61,15 @@ La capacité d'inférence (req/s GPU) se sert indépendamment de la capacité cl
 | `npm run build`        | Vérifie les types et compile le jeu statique dans `dist/`.                      |
 | `npm run preview`      | Sert le build localement.                                                       |
 
-Les conventions de contribution et les décisions d'architecture tiennent dans [CONTRIBUTING.md](CONTRIBUTING.md) et [docs/adr/](docs/adr/).
+Les conventions de contribution et les décisions d'architecture tiennent dans [CONTRIBUTING.md](CONTRIBUTING.md) et [docs/adr/](docs/adr/). La CI (`.github/workflows/ci.yml`) rejoue ces commandes, lance les e2e et publie le build sur GitHub Pages.
+
+## Langue et accessibilité
+
+L'interface se bascule entre français et anglais depuis le panneau Statistiques (préférence persistée) : le chrome, les titres de dialogues et les états affichés vivent dans `src/content/i18n.ts`. Le contenu de jeu (noms d'équipements, contrats, succès, défis, journal, incidents) reste en français : ajouter ses clés au catalogue ouvre sa traduction sans toucher au moteur. L'audit `npm run a11y` exige zéro violation sérieuse sur les quatre états d'interface.
+
+## Équilibrage mesurable
+
+`npm run balance` simule le bot scripté (test/bot.ts) pour chaque difficulté et chaque niveau de parts et tabule les temps de jalon : l'équilibrage devient une donnée relisible plutôt qu'un essai manuel.
 
 - Le catalogue et les paramètres de jeu se trouvent dans [`src/content/catalog.ts`](src/content/catalog.ts). Les prix et prérequis sont lus par le moteur et l’interface.
 - Le moteur et l’horloge sont dans [`src/game/`](src/game/). Les montants sont conservés en millièmes de crédit. Le moteur reste indépendant du DOM.

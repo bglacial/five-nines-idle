@@ -20,7 +20,9 @@ async function target() {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()
       const page = list.find((entry) => entry.type === 'page')
       if (page) return page
-    } catch {}
+    } catch {
+      // Chrome n'a pas encore ouvert le port de debug.
+    }
     await sleep(250)
   }
   throw new Error('chrome unreachable')

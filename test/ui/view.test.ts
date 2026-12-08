@@ -48,6 +48,19 @@ test('un état certifié bascule la frise, le titre et le jalon', () => {
   expect(current).toBe(1)
 })
 
+test('le catalogue i18n couvre les deux langues et l’anglais rend le chrome', async () => {
+  const { getLocale, localeKeys, setLocale, t } = await import('../../src/content/i18n.ts')
+  expect(localeKeys.en).toEqual(localeKeys.fr)
+  setLocale('en')
+  view.render(newGame())
+  expect(document.getElementById('room-state-text')?.textContent).toBe('Idle')
+  expect(t('btn.activate')).toBe('Activate')
+  setLocale('fr')
+  expect(getLocale()).toBe('fr')
+  view.render(newGame())
+  expect(document.getElementById('room-state-text')?.textContent).toBe('En veille')
+})
+
 test('un incident à décision propose son bouton tant que le solde suit', () => {
   const state: GameState = { ...newGame(), balance: 5_000_000, incident: { id: 'panne', left: 10 } }
   view.render(state)

@@ -1,6 +1,16 @@
-import { activate, buy, clickRequest, economy, getOffer, newGame, scale, tick, toggleService } from '../src/game/game.ts'
+import {
+  activate,
+  buy,
+  clickRequest,
+  economy,
+  getOffer,
+  newGame,
+  scale,
+  tick,
+  toggleService,
+} from '../src/game/game.ts'
 import type { GameState } from '../src/game/game.ts'
-import { difficulties, talents } from '../src/content/catalog.ts'
+import { talents } from '../src/content/catalog.ts'
 import type { Difficulty, TalentId } from '../src/content/catalog.ts'
 
 export type BotOptions = {
@@ -86,5 +96,4 @@ export function playToVictory(options: BotOptions = {}): BotResult {
   return { roomAt, datacenterAt, aiAt, victoryAt: seconds, state }
 }
 
-export const difficultyNames = Object.keys(difficulties) as Difficulty[]
 export const talentIds = Object.keys(talents) as TalentId[]

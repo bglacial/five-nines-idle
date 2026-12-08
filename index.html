@@ -6,7 +6,10 @@
     <meta name="theme-color" content="#0c111a" />
     <meta name="description" content="Transforme ton vieux PC de garage en une salle serveur rentable." />
     <meta property="og:title" content="Racktopia" />
-    <meta property="og:description" content="Du PC du garage au cloud orbital : automatiser, signer, refroidir, dominer." />
+    <meta
+      property="og:description"
+      content="Du PC du garage au cloud orbital : automatiser, signer, refroidir, dominer."
+    />
     <meta property="og:image" content="./og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Racktopia · Le garage</title>
@@ -15,7 +18,7 @@
     <link rel="apple-touch-icon" href="./icon-512.png" />
   </head>
   <body>
-    <a class="skip-link" href="#process">Aller à l’action principale</a>
+    <a class="skip-link" href="#process" data-i18n="top.skip">Aller à l’action principale</a>
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
@@ -23,10 +26,10 @@
           <span>Racktopia</span>
         </div>
         <nav class="topbar-actions" aria-label="Modes de jeu et informations">
-          <button id="btn-challenges" type="button">Défis</button>
-          <button id="btn-achievements" type="button">Succès</button>
-          <button id="btn-stats" type="button">Stats</button>
-          <button id="btn-sound" type="button" aria-pressed="true">Son</button>
+          <button id="btn-challenges" type="button" data-i18n="top.challenges">Défis</button>
+          <button id="btn-achievements" type="button" data-i18n="top.achievements">Succès</button>
+          <button id="btn-stats" type="button" data-i18n="top.stats">Stats</button>
+          <button id="btn-sound" type="button" aria-pressed="true" data-i18n="top.sound">Son</button>
         </nav>
         <p class="save-indicator" id="save-status">
           <span class="status-light" aria-hidden="true"></span><span id="save-label">Sauvegarde locale</span>
@@ -121,7 +124,7 @@
           <section class="systems" aria-labelledby="systems-heading">
             <div class="systems-head">
               <div>
-                <h2 id="systems-heading">Diagnostic</h2>
+                <h2 id="systems-heading" data-i18n="section.diagnostic">Diagnostic</h2>
                 <p id="diagnostic">Installe un PC pour traiter les requêtes automatiquement.</p>
               </div>
               <span id="thermal-status" class="system-status"
@@ -130,20 +133,28 @@
             </div>
             <div class="system-readings">
               <div class="thermal-reading">
-                <div><label for="heat-meter">Charge thermique</label><span id="heat-reading">0 / 4</span></div>
+                <div>
+                  <label for="heat-meter" data-i18n="heat.label">Charge thermique</label
+                  ><span id="heat-reading">0 / 4</span>
+                </div>
                 <meter id="heat-meter" min="0" max="4" value="0" aria-describedby="heat-reading"></meter>
               </div>
               <div class="electric-reading">
-                <span>Électricité</span><strong><span id="electricity">0</span> CR/s</strong>
+                <span data-i18n="electricity.label">Électricité</span
+                ><strong><span id="electricity">0</span> CR/s</strong>
               </div>
             </div>
             <div id="network-reading" class="network-reading" hidden>
-              <div><label for="network-meter">Réseau</label><span id="bandwidth">0 / 50 req/s</span></div>
+              <div>
+                <label for="network-meter" data-i18n="network.label">Réseau</label
+                ><span id="bandwidth">0 / 50 req/s</span>
+              </div>
               <meter id="network-meter" min="0" max="50" value="0" aria-describedby="bandwidth"></meter>
             </div>
             <div id="inference-reading" class="network-reading" hidden>
               <div>
-                <label for="inference-meter">Inférence</label><span id="inference-reading-text">0 / 0 req/s</span>
+                <label for="inference-meter" data-i18n="inference.label">Inférence</label
+                ><span id="inference-reading-text">0 / 0 req/s</span>
               </div>
               <meter id="inference-meter" min="0" max="10" value="0" aria-describedby="inference-reading-text"></meter>
             </div>
@@ -172,26 +183,26 @@
                 <button id="bulk-10" type="button" aria-pressed="false">×10</button>
                 <button id="bulk-max" type="button" aria-pressed="false">max</button>
               </span>
-              <span class="shortcut-hint">1 · 2 · 3 · M</span>
+              <span class="shortcut-hint" data-i18n="bulk.hint">1 · 2 · 3 · M</span>
             </div>
             <section aria-labelledby="equipment-heading">
-              <h2 id="equipment-heading">Équipement</h2>
+              <h2 id="equipment-heading" data-i18n="section.equipment">Équipement</h2>
               <ul id="equipment" class="offer-list"></ul>
             </section>
             <section id="network-section" aria-labelledby="network-heading" hidden>
-              <h2 id="network-heading">Réseau</h2>
+              <h2 id="network-heading" data-i18n="section.network">Réseau</h2>
               <ul id="network" class="offer-list"></ul>
             </section>
             <section aria-labelledby="upgrades-heading">
-              <h2 id="upgrades-heading">Améliorations</h2>
+              <h2 id="upgrades-heading" data-i18n="section.upgrades">Améliorations</h2>
               <ul id="upgrades" class="offer-list"></ul>
             </section>
             <section aria-labelledby="contracts-heading">
-              <h2 id="contracts-heading">Contrats</h2>
+              <h2 id="contracts-heading" data-i18n="section.contracts">Contrats</h2>
               <ul id="contracts" class="offer-list"></ul>
             </section>
             <section id="pro-section" aria-labelledby="pro-heading" hidden>
-              <h2 id="pro-heading">Contrats professionnels</h2>
+              <h2 id="pro-heading" data-i18n="section.pro">Contrats professionnels</h2>
               <ul id="pro-contracts" class="offer-list"></ul>
             </section>
           </div>
@@ -202,25 +213,25 @@
         <p id="save-note">La production tourne tant que cette page est visible.</p>
         <div class="footer-actions">
           <details class="prestige" id="prestige-entry" hidden>
-            <summary>Introduction en bourse</summary>
+            <summary data-i18n="footer.prestige">Introduction en bourse</summary>
             <div class="prestige-confirm">
               <p id="prestige-note">Relance une carrière plus riche.</p>
               <button id="prestige-open" type="button">Voir la proposition</button>
             </div>
           </details>
           <details class="reset">
-            <summary>Nouvelle partie</summary>
+            <summary data-i18n="footer.newGame">Nouvelle partie</summary>
             <div class="reset-confirm">
               <p id="reset-note">La progression sauvegardée sera effacée.</p>
               <p class="difficulty-row">
-                <label for="difficulty-select">Difficulté</label>
+                <label for="difficulty-select" data-i18n="footer.difficulty">Difficulté</label>
                 <select id="difficulty-select">
                   <option value="detente">Détente</option>
                   <option value="standard">Standard</option>
                   <option value="expert">Expert</option>
                 </select>
               </p>
-              <button id="reset-game" type="button">Confirmer la réinitialisation</button>
+              <button id="reset-game" type="button" data-i18n="footer.reset">Confirmer la réinitialisation</button>
             </div>
           </details>
         </div>
@@ -228,7 +239,7 @@
 
       <dialog id="challenges-dialog" aria-labelledby="challenges-title">
         <div class="dialog-head">
-          <h2 id="challenges-title">Défis chronométrés</h2>
+          <h2 id="challenges-title" data-i18n="dialog.challenges">Défis chronométrés</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer les défis">×</button>
         </div>
         <p class="dialog-note">
@@ -244,12 +255,12 @@
         </div>
         <div class="challenge-timer"><span>Temps restant</span><strong id="challenge-time">0:00</strong></div>
         <progress id="challenge-progress" max="1" value="0" aria-label="Temps écoulé"></progress>
-        <button id="challenge-abandon" type="button">Abandonner</button>
+        <button id="challenge-abandon" type="button" data-i18n="dialog.abandon">Abandonner</button>
       </div>
 
       <dialog id="achievements-dialog" aria-labelledby="achievements-title">
         <div class="dialog-head">
-          <h2 id="achievements-title">Succès</h2>
+          <h2 id="achievements-title" data-i18n="dialog.achievements">Succès</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer les succès">×</button>
         </div>
         <p id="achievements-count" class="dialog-note"></p>
@@ -259,18 +270,25 @@
 
       <dialog id="stats-dialog" aria-labelledby="stats-title">
         <div class="dialog-head">
-          <h2 id="stats-title">Statistiques</h2>
+          <h2 id="stats-title" data-i18n="dialog.stats">Statistiques</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer les statistiques">×</button>
         </div>
         <dl id="stats-list" class="stats-list"></dl>
-        <h3>Journal du fondateur</h3>
+        <h3 data-i18n="section.journal">Journal du fondateur</h3>
         <ul id="journal-list" class="dialog-list"></ul>
-        <h3>Sauvegarde portable</h3>
+        <p class="difficulty-row">
+            <label for="locale-select" data-i18n="locale.label">Langue</label>
+            <select id="locale-select">
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+            </select>
+          </p>
+          <h3 data-i18n="section.portable">Sauvegarde portable</h3>
         <div class="save-code-row">
           <textarea id="save-code" rows="3" spellcheck="false" aria-label="Code de sauvegarde"></textarea>
           <div class="dialog-actions">
-            <button id="save-export" type="button">Exporter</button>
-            <button id="save-import" type="button">Importer</button>
+            <button id="save-export" type="button" data-i18n="btn.export">Exporter</button>
+            <button id="save-import" type="button" data-i18n="btn.import">Importer</button>
           </div>
         </div>
       </dialog>
@@ -285,7 +303,7 @@
 
       <dialog id="prestige-dialog" aria-labelledby="prestige-title">
         <div class="dialog-head">
-          <h2 id="prestige-title">Introduction en bourse</h2>
+          <h2 id="prestige-title" data-i18n="dialog.prestige">Introduction en bourse</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer la proposition">×</button>
         </div>
         <p id="prestige-gain" class="dialog-note"></p>
@@ -293,16 +311,16 @@
         <ul id="prestige-keep" class="dialog-list"></ul>
         <h3>Remis à zéro</h3>
         <ul id="prestige-lose" class="dialog-list"></ul>
-        <h3>Talents</h3>
+        <h3 data-i18n="section.talents">Talents</h3>
         <ul id="talent-list" class="dialog-list"></ul>
         <div class="dialog-actions">
-          <button id="prestige-confirm" type="button">Confirmer l’introduction</button>
+          <button id="prestige-confirm" type="button" data-i18n="dialog.confirm">Confirmer l’introduction</button>
         </div>
       </dialog>
 
       <dialog id="offline-dialog" aria-labelledby="offline-title">
         <div class="dialog-head">
-          <h2 id="offline-title">Pendant votre absence</h2>
+          <h2 id="offline-title" data-i18n="dialog.offline">Pendant votre absence</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer le rapport">×</button>
         </div>
         <p id="offline-text" class="dialog-note"></p>
@@ -310,12 +328,12 @@
 
       <dialog id="victory-dialog" aria-labelledby="victory-title">
         <div class="dialog-head">
-          <h2 id="victory-title">Cloud orbital opérationnel</h2>
+          <h2 id="victory-title" data-i18n="dialog.victory">Cloud orbital opérationnel</h2>
           <button type="button" class="dialog-close" data-close aria-label="Fermer la victoire">×</button>
         </div>
         <p id="victory-text" class="dialog-note"></p>
         <div class="dialog-actions">
-          <button id="victory-continue" type="button">Continuer l’optimisation</button>
+          <button id="victory-continue" type="button" data-i18n="dialog.continue">Continuer l’optimisation</button>
           <button id="victory-prestige" type="button">Relancer une carrière en bourse</button>
         </div>
       </dialog>

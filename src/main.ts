@@ -28,6 +28,9 @@ import type { Difficulty } from './content/catalog.ts'
 import { exportSave, importSave, loadGame, loadMuted, loadRecords, saveGame, saveMuted, saveRecords } from './save.ts'
 import { createDialogs } from './ui/dialogs.ts'
 import { createSound } from './ui/sound.ts'
+import { applyI18n } from './ui/i18nDom.ts'
+import { getLocale, setLocale, t } from './content/i18n.ts'
+import { loadLocale, saveLocale } from './save.ts'
 import { createView, element, today } from './ui/view.ts'
 import type { Bulk } from './ui/view.ts'
 
@@ -66,7 +69,7 @@ function startGame(ownsSave: boolean) {
   const difficultySelect = element<HTMLSelectElement>('difficulty-select')
   function setBulk(next: Bulk) {
     bulk = next
-    bulkLabel.textContent = `Achat ×${next === 'max' ? 'max' : next}`
+    bulkLabel.textContent = t('bulk.label', { count: next === 'max' ? 'max' : next })
     for (const [key, button] of Object.entries(bulkButtons)) {
       button.setAttribute('aria-pressed', String((key === 'max' ? 'max' : Number(key)) === next))
     }
@@ -353,7 +356,7 @@ function startGame(ownsSave: boolean) {
   })
   function renderSoundButton() {
     soundButton.setAttribute('aria-pressed', String(!muted))
-    soundButton.textContent = muted ? 'Son coupé' : 'Son'
+    soundButton.textContent = muted ? t('top.soundOff') : t('top.sound')
   }
   soundButton.addEventListener('click', toggleMute)
   element('prestige-open').addEventListener('click', () => dialogs.showPrestige(career))
@@ -453,6 +456,21 @@ function startGame(ownsSave: boolean) {
     career = rolloverDaily(state, today())
     state = career
   }
+  function getLocaleValue() {
+    return getLocale()
+  }
+  const localeSelect = element<HTMLSelectElement>('locale-select')
+  setLocale(loadLocale(storage))
+  applyI18n()
+  localeSelect.value = getLocaleValue()
+  localeSelect.addEventListener('change', () => {
+    setLocale(localeSelect.value === 'en' ? 'en' : 'fr')
+    saveLocale(storage, getLocaleValue())
+    applyI18n()
+    renderSoundButton()
+    setBulk(bulk)
+    renderView()
+  })
   renderSoundButton()
   updatePrestigeEntry()
   showSaveStatus()

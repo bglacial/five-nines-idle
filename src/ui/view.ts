@@ -1,6 +1,7 @@
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
 import { dailyFor } from '../content/dailies.ts'
+import { t } from '../content/i18n.ts'
 import {
   aiConditions,
   bulkMax,
@@ -167,13 +168,13 @@ const requestGain = element('request-gain')
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const roomAnimation = { duration: 260, easing: getComputedStyle(scene).getPropertyValue('--ease-out').trim() }
 
-const eraTitles = ['Le garage', 'La salle serveur', 'Le datacenter', 'L’Empire de l’IA', 'Le cloud orbital'] as const
-const milestoneTitles = [
-  'Salle serveur opérationnelle',
-  'Datacenter certifié',
-  'Empire de l’IA certifié',
-  'Cloud orbital opérationnel',
-] as const
+function eraTitle(step: number): string {
+  return [t('era.garage'), t('era.room'), t('era.datacenter'), t('era.ai'), t('era.orbital')][step]!
+}
+
+function milestoneTitle(index: number): string {
+  return [t('milestone.room'), t('milestone.datacenter'), t('milestone.ai'), t('milestone.orbital')][index]!
+}
 
 const stations = [
   { id: 'pc', label: 'PC', icon: 'pc', visible: 3, era: 0 },
@@ -337,8 +338,8 @@ function renderDiagnostic(state: GameState, stats: ReturnType<typeof economy>) {
     messages.push('L’électricité coûte plus que les requêtes ne rapportent.')
   set('diagnostic', messages.join(' ') || 'Toute la demande est servie. Ton installation est bien dimensionnée.')
   const hot = stats.heat > stats.cooling
-  set('thermal-status-text', hot ? 'Surchauffe' : 'Stable')
-  set('room-state-text', hot ? 'Surchauffe' : stats.capacity > 0 ? 'En service' : 'En veille')
+  set('thermal-status-text', hot ? t('status.hot') : t('status.stable'))
+  set('room-state-text', hot ? t('status.hot') : stats.capacity > 0 ? t('status.online') : t('status.idle'))
   thermalStatus.classList.toggle('is-warning', hot)
   roomState.classList.toggle('is-warning', hot)
   roomState.classList.toggle('is-online', !hot && stats.capacity > 0)
@@ -446,12 +447,12 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
       set(
         'milestone-text',
         state.victory
-          ? milestoneTitles[3]!
+          ? milestoneTitle(3)
           : state.aiReady
-            ? milestoneTitles[2]!
+            ? milestoneTitle(2)
             : state.datacenterReady
-              ? milestoneTitles[1]!
-              : milestoneTitles[0]!,
+              ? milestoneTitle(1)
+              : milestoneTitle(0),
       )
       set('balance', format(Math.floor(state.balance / scale)))
       set('click-gain', `+${credits(stats.manual)}`)
@@ -477,9 +478,9 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
           : offer.requirement
             ? requirementLabel(offer.requirement)
             : !offer.affordable || total > state.balance / scale
-              ? `Il manque ${credits(gap)}`
+              ? t('msg.missing', { amount: credits(gap) })
               : ''
-        const value = offer.sold ? 'Acheté' : count > 1 ? `×${count} · ${credits(total)}` : credits(offer.price)
+        const value = offer.sold ? t('btn.bought') : count > 1 ? `×${count} · ${credits(total)}` : credits(offer.price)
         update(
           value,
           offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
@@ -494,7 +495,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
       const signed = state.daily?.date === date
       const finished = signed && state.daily?.done === true
       dailyOffer.update(
-        !signed ? 'Activer' : finished ? 'Terminé' : 'En cours',
+        !signed ? t('btn.activate') : finished ? t('daily.done') : t('daily.running'),
         !signed
           ? 'Activer le rendez-vous du jour'
           : finished
@@ -518,7 +519,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
         const requirement = missingRequirement(state, requirements)
         if (!sla || (!signed && requirement)) {
           update(
-            signed ? 'Actif' : requirement ? 'Verrouillé' : 'Activer',
+            signed ? t('btn.active') : requirement ? t('btn.locked') : t('btn.activate'),
             signed ? `${name} actif` : requirement ? `Verrouillé : contrat ${name}` : `Activer le contrat ${name}`,
             requirement && !signed ? requirementLabel(requirement) : '',
             !signed && !requirement,
@@ -548,7 +549,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
             const risk = Math.floor(share * serviceScale) < sla.target * 100
             const request = `${signed ? 'En pause · ' : ''}Prévision : ${format(demand * share)} / ${format(demand)} req/s`
             const charge = risk ? ` · risque de −${credits(sla.penalty)}/s` : ''
-            const action = signed ? 'Reprendre' : 'Signer'
+            const action = signed ? t('btn.resume') : t('btn.sign')
             update(action, `${action} ${name}`, `${request}${charge}`, true, false, 0, risk)
           }
         }
@@ -580,9 +581,9 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
         lastStep = step
         scene.classList.toggle('is-transitioning', advanced && allowMotion)
         milestone.hidden = step === 0
-        set('room-title', eraTitles[step]!)
-        set('room-step', eraTitles[step]!)
-        document.title = `Racktopia · ${eraTitles[step]}`
+        set('room-title', eraTitle(step))
+        set('room-step', eraTitle(step))
+        document.title = `Racktopia · ${eraTitle(step)}`
         if (advanced && allowMotion) {
           milestone.animate(
             [

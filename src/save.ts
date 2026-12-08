@@ -48,7 +48,7 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
       || !samples.every((sample) => isCounter(sample) && sample <= serviceScale)) return undefined
     windows[id] = samples
   }
-  return { ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows }
+  return { ...newGame(), ...legacy, datacenterReady, pausedContracts, awardedContracts, serviceHistory: windows }
 }
 
 export function loadGame(storage: SaveStorage): { state: GameState; issue?: string } {

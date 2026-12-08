@@ -26,6 +26,8 @@ function set(id: string, text: string) {
 
 function requirementLabel(requirement: Requirement) {
   if ('roomReady' in requirement) return 'Se débloque après la certification de la salle serveur'
+  if ('datacenterReady' in requirement) return 'Se débloque après la certification Datacenter'
+  if ('aiReady' in requirement) return 'Se débloque après la certification de l’Empire de l’IA'
   if ('contract' in requirement) return `Requiert le contrat ${contracts[requirement.contract]!.name}`
   if ('traffic' in requirement) return `Requiert ${format(requirement.traffic)} requêtes servies`
   return `Requiert ${requirement.quantity} ${equipment[requirement.purchase]?.icon === 'pc' ? 'PC' : equipment[requirement.purchase]?.name}`
@@ -33,9 +35,13 @@ function requirementLabel(requirement: Requirement) {
 
 function equipmentEffect(item: Equipment) {
   if (item.bandwidth) return `+${format(item.bandwidth)} req/s réseau · ${credits(item.electricity)}/s`
-  return item.capacity > 0
-    ? `+${format(item.capacity)} req/s · +${format(item.heat)} chaleur · ${credits(item.electricity)}/s`
-    : `+${format(item.cooling)} refroidissement · ${credits(item.electricity)}/s`
+  const parts = []
+  if (item.capacity > 0) parts.push(`+${format(item.capacity)} req/s`)
+  if (item.inference) parts.push(`+${format(item.inference)} req/s d’inférence`)
+  if (item.heat > 0) parts.push(`+${format(item.heat)} chaleur`)
+  if (item.cooling > 0) parts.push(`+${format(item.cooling)} refroidissement`)
+  parts.push(`${credits(item.electricity)}/s`)
+  return parts.join(' · ')
 }
 
 function upgradeEffect({ effect }: Upgrade) {
@@ -130,8 +136,8 @@ function renderDatacenterObjective(state: GameState, stats: ReturnType<typeof ec
   } else if (toResume || next) {
     const id = toResume ?? next!
     const contract = contracts[id]!
-    const signedDemand = state.contracts.reduce((total, signed) => total + contracts[signed]!.demand, 0)
-    const target = signedDemand + (toResume ? 0 : contract.demand)
+    const signedDemand = state.contracts.reduce((total, signed) => total + (contracts[signed]!.demand ?? 0), 0)
+    const target = signedDemand + (toResume ? 0 : contract.demand ?? 0)
     set('objective', stats.limit < target
       ? `Prépare ${format(target)} req/s avant de ${toResume ? 'reprendre' : 'signer'} ${contract.name}.`
       : `${toResume ? 'Reprends' : 'Signe'} ${contract.name}. Ton installation peut absorber son trafic.`)
@@ -228,13 +234,17 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
     return { ...offer, id, name, datacenterOffer: requirements?.some((rule) => 'contract' in rule) }
   })
   const clients = Object.entries(contracts).map(([id, contract]) => {
-    const { sla, rate, demand } = contract
+    const { sla, rate } = contract
+    const demand = contract.inference ?? contract.demand ?? 0
+    const volume = contract.inference
+      ? `+${format(contract.inference)} req/s d’inférence`
+      : `+${format(contract.demand ?? 0)} req/s de demande`
     const effect = sla
-      ? `+${format(demand)} req/s · ${credits(rate!)}/req · ≥ ${sla.target} % sur ${tuning.serviceWindow} s · −${credits(sla.penalty)}/s sous le seuil · Prime ${credits(sla.bonus)}`
-      : `+${format(demand)} req/s de demande`
+      ? `${volume} · ${credits(rate!)}/req · ≥ ${sla.target} % sur ${tuning.serviceWindow} s · −${credits(sla.penalty)}/s sous le seuil · Prime ${credits(sla.bonus)}`
+      : volume
     const offer = row(contract.name, id, effect, 'contract', (pointer) => onContract(id, pointer))
     element(sla ? 'pro-contracts' : 'contracts').append(offer.item)
-    return { ...offer, id, ...contract }
+    return { ...offer, id, ...contract, demand }
   })
 
   const stationViews = stations.map((station) => {

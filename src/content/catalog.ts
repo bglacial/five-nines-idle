@@ -2,6 +2,8 @@ export type Requirement =
   | { traffic: number }
   | { purchase: string; quantity: number }
   | { roomReady: true }
+  | { datacenterReady: true }
+  | { aiReady: true }
   | { contract: string }
 
 type Purchase = {
@@ -17,7 +19,8 @@ export type Equipment = Purchase & {
   electricity: number
   cooling: number
   bandwidth?: number
-  icon: 'pc' | 'rack' | 'fan' | 'network'
+  inference?: number
+  icon: 'pc' | 'rack' | 'fan' | 'network' | 'gpu' | 'orbital'
 }
 
 export type Upgrade = Purchase & {
@@ -27,10 +30,22 @@ export type Upgrade = Purchase & {
 
 export type Contract = {
   name: string
-  demand: number
+  demand?: number
+  inference?: number
   rate?: number
   sla?: { target: number; penalty: number; bonus: number }
   requirements?: readonly Requirement[]
+}
+
+export type Incident = {
+  name: string
+  message: string
+  duration: number
+  weight: number
+  capacityMultiplier?: number
+  coolingMultiplier?: number
+  demandMultiplier?: number
+  electricityMultiplier?: number
 }
 
 export const equipment: Readonly<Record<string, Equipment>> = {
@@ -64,6 +79,41 @@ export const equipment: Readonly<Record<string, Equipment>> = {
     name: 'Boucle de refroidissement liquide', price: 8_000, growth: 1.7, capacity: 0, heat: 0, electricity: 2.3, cooling: 52,
     icon: 'fan', requirements: [{ contract: 'backup' }],
   },
+  'gpu-cluster': {
+    name: 'Grappe GPU', price: 45_000, growth: 1.8, capacity: 0, inference: 40, heat: 26, electricity: 11, cooling: 0,
+    icon: 'gpu', requirements: [{ datacenterReady: true }],
+  },
+  'cryo-cooling': {
+    name: 'Refroidissement cryogénique', price: 20_000, growth: 1.7, capacity: 0, heat: 0, electricity: 4.5, cooling: 90,
+    icon: 'fan', requirements: [{ datacenterReady: true }],
+  },
+  'orbital-module': {
+    name: 'Module orbital', price: 120_000, growth: 2, capacity: 200, inference: 60, heat: 0, electricity: 25, cooling: 0,
+    icon: 'orbital', requirements: [{ aiReady: true }],
+  },
+  'laser-link': {
+    name: 'Liaison laser orbitale', price: 60_000, growth: 1.9, capacity: 0, heat: 0, electricity: 6, cooling: 0,
+    bandwidth: 400, icon: 'network', requirements: [{ aiReady: true }],
+  },
+}
+
+export const incidents: Readonly<Record<string, Incident>> = {
+  panne: {
+    name: 'Panne matérielle', message: 'Des cartes hors service réduisent la capacité utile.',
+    duration: 25, weight: 3, capacityMultiplier: 0.7,
+  },
+  canicule: {
+    name: 'Canicule', message: 'La chaleur extérieure noie les refroidisseurs.',
+    duration: 30, weight: 2, coolingMultiplier: 0.65,
+  },
+  pic: {
+    name: 'Pic de trafic', message: 'Un événement en ligne envoie une vague de requêtes.',
+    duration: 20, weight: 3, demandMultiplier: 1.3,
+  },
+  surge: {
+    name: 'Surge électrique', message: 'Le tarif dépasse le cadre : l’électricité coûte plus cher.',
+    duration: 20, weight: 2, electricityMultiplier: 1.6,
+  },
 }
 
 export const upgrades: Readonly<Record<string, Upgrade>> = {
@@ -75,6 +125,10 @@ export const upgrades: Readonly<Record<string, Upgrade>> = {
   energy: {
     name: 'Mode éco', price: 230, effect: { electricityMultiplier: 0.75 }, icon: 'energy',
     requirements: [{ purchase: 'pc', quantity: 2 }],
+  },
+  overclock: {
+    name: 'Overclocking', price: 80_000, effect: { capacityMultiplier: 1.35 }, icon: 'chip',
+    requirements: [{ purchase: 'gpu-cluster', quantity: 2 }],
   },
 }
 
@@ -94,6 +148,22 @@ export const contracts: Readonly<Record<string, Contract>> = {
     name: 'Paiements en ligne', demand: 55, rate: 2.2, sla: { target: 99, penalty: 100, bonus: 14_000 },
     requirements: [{ contract: 'live' }],
   },
+  chatbot: {
+    name: 'Inférence conversationnelle', inference: 25, rate: 3,
+    requirements: [{ datacenterReady: true }],
+  },
+  generative: {
+    name: 'Modèles génératifs', inference: 60, rate: 4.5, sla: { target: 97, penalty: 80, bonus: 25_000 },
+    requirements: [{ contract: 'chatbot' }],
+  },
+  training: {
+    name: 'Entraînement par lots', inference: 120, rate: 2.5,
+    requirements: [{ contract: 'generative' }],
+  },
+  deepspace: {
+    name: 'Réseau interplanétaire', demand: 300, rate: 5, sla: { target: 99, penalty: 400, bonus: 100_000 },
+    requirements: [{ aiReady: true }],
+  },
 }
 
 export const tuning = {
@@ -106,4 +176,15 @@ export const tuning = {
   serviceWindow: 60,
   datacenterContracts: ['backup', 'live', 'payments'],
   datacenterReward: 20_000,
+  aiEquipment: 'gpu-cluster',
+  aiQuantity: 2,
+  aiContracts: ['chatbot', 'generative'],
+  aiReward: 50_000,
+  victoryContract: 'deepspace',
+  victoryReward: 100_000,
+  incidentChance: 0.006,
+  incidentCooldown: 45,
+  offlineCap: 3_600,
+  offlineEfficiency: 0.6,
+  prestigeBonus: 0.05,
 } as const

@@ -15,18 +15,24 @@ export type GameState = Readonly<{
   awardedContracts: readonly string[]
   serviceHistory: Readonly<Partial<Record<string, readonly number[]>>>
   datacenterReady: boolean
+  aiReady: boolean
+  victory: boolean
+  parts: number
 }>
 
 export function newGame(): GameState {
   return {
     balance: 0, traffic: 0, inventory: {}, upgrades: [], contracts: [], roomReady: false,
     pausedContracts: [], awardedContracts: [], serviceHistory: {}, datacenterReady: false,
+    aiReady: false, victory: false, parts: 0,
   }
 }
 
 export function missingRequirement(state: GameState, requirements: readonly Requirement[] = []) {
   return requirements.find((rule) => {
     if ('roomReady' in rule) return !state.roomReady
+    if ('datacenterReady' in rule) return !state.datacenterReady
+    if ('aiReady' in rule) return !state.aiReady
     if ('contract' in rule) return !state.contracts.includes(rule.contract)
     if ('traffic' in rule) return state.traffic < rule.traffic * scale
     return (state.inventory[rule.purchase] ?? 0) < rule.quantity
@@ -75,7 +81,7 @@ export function economy(state: GameState, sampleService = false) {
   }
 
   const active = state.contracts.filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
-  const demand = active.reduce((total, id) => total + contracts[id]!.demand, 0)
+  const demand = active.reduce((total, id) => total + (contracts[id]!.demand ?? 0), 0)
   const effective = capacity * (heat > cooling ? cooling / heat : 1)
   const limit = Math.min(effective, bandwidth)
   const served = Math.min(demand, limit)
@@ -83,7 +89,7 @@ export function economy(state: GameState, sampleService = false) {
   const sample = Math.floor(share * serviceScale)
   const services = active.map((id) => {
     const contract = contracts[id]!
-    const delivered = contract.demand * share
+    const delivered = (contract.demand ?? 0) * share
     const revenue = delivered * (contract.rate ?? tuning.creditsPerRequest)
     let history = state.serviceHistory[id] ?? []
     if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), sample]

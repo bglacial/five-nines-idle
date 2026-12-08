@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { contracts, equipment, tuning, upgrades } from '../src/content/catalog.ts'
+import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { activate, buy, clickRequest, economy, getOffer, newGame, roomConditions, scale, tick, toggleService } from '../src/game/game.ts'
 
@@ -221,6 +221,12 @@ test('le catalogue est cohérent et les prérequis matériels sont acycliques', 
       } else if ('contract' in requirement) {
         assert.ok(Object.hasOwn(contracts, requirement.contract), `Contrat manquant : ${requirement.contract}`)
         visit(requirement.contract, contracts[requirement.contract], [...ancestors, id])
+      } else if ('datacenterReady' in requirement) {
+        assert.equal(requirement.datacenterReady, true)
+        assert.ok(!tuning.datacenterContracts.includes(id), `Cycle de certification datacenter : ${id}`)
+      } else if ('aiReady' in requirement) {
+        assert.equal(requirement.aiReady, true)
+        assert.ok(!tuning.aiContracts.includes(id), `Cycle de certification IA : ${id}`)
       } else {
         assert.equal(requirement.roomReady, true)
         assert.ok(id !== tuning.roomEquipment && !tuning.roomContracts.includes(id), `Cycle de certification : ${id}`)
@@ -237,6 +243,7 @@ test('le catalogue est cohérent et les prérequis matériels sont acycliques', 
     if ('price' in item) assert.ok(Number.isSafeInteger(item.price) && item.price > 0, id)
     if ('growth' in item) assert.ok(item.growth > 1, id)
     if ('demand' in item) assert.ok(item.demand > 0, id)
+    if ('inference' in item) assert.ok(Number.isSafeInteger(item.inference) && item.inference > 0, id)
     if (item.sla) {
       assert.ok(Number.isInteger(item.sla.target) && item.sla.target > 0 && item.sla.target <= 100, id)
       assert.ok(Number.isSafeInteger(item.sla.penalty) && item.sla.penalty > 0, id)
@@ -244,6 +251,21 @@ test('le catalogue est cohérent et les prérequis matériels sont acycliques', 
       assert.ok(item.rate > 0, id)
     }
     visit(id, item)
+  }
+})
+
+test('les incidents sont bornés, pesés et porteurs d’au moins un multiplicateur', () => {
+  const entries = Object.entries(incidents)
+  assert.ok(entries.length > 0)
+  for (const [id, incident] of entries) {
+    assert.match(id, /^[a-z][a-z0-9-]*$/)
+    assert.ok(incident.name.length > 0 && incident.message.length > 0, id)
+    assert.ok(Number.isSafeInteger(incident.duration) && incident.duration > 0, id)
+    assert.ok(incident.weight > 0, id)
+    const multipliers = ['capacityMultiplier', 'coolingMultiplier', 'demandMultiplier', 'electricityMultiplier']
+      .map((key) => incident[key]).filter((value) => value !== undefined)
+    assert.ok(multipliers.length > 0, id)
+    for (const value of multipliers) assert.ok(value > 0 && value <= 2, id)
   }
 })
 

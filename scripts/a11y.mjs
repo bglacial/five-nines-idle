@@ -9,10 +9,19 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const axeSource = readFileSync(join(process.cwd(), 'node_modules/axe-core/axe.min.js'), 'utf-8')
 
-const chrome = spawn(CHROME, [
-  '--headless=new', '--disable-gpu', '--no-sandbox', `--remote-debugging-port=${PORT}`,
-  `--user-data-dir=/tmp/rack-a11y-${Date.now()}`, '--window-size=1440,1000', 'about:blank',
-], { stdio: 'ignore' })
+const chrome = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=/tmp/rack-a11y-${Date.now()}`,
+    '--window-size=1440,1000',
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+)
 
 async function target() {
   for (let i = 0; i < 40; i++) {
@@ -30,7 +39,10 @@ async function target() {
 
 const page = await target()
 const ws = new WebSocket(page.webSocketDebuggerUrl)
-await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+await new Promise((resolve, reject) => {
+  ws.onopen = resolve
+  ws.onerror = reject
+})
 let nextId = 1
 const pending = new Map()
 ws.onmessage = (event) => {
@@ -41,12 +53,14 @@ ws.onmessage = (event) => {
     resolve(message.result)
   }
 }
-const send = (method, params = {}) => new Promise((resolve) => {
-  const id = nextId++
-  pending.set(id, { resolve })
-  ws.send(JSON.stringify({ id, method, params }))
-})
-const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true })).result?.value
+const send = (method, params = {}) =>
+  new Promise((resolve) => {
+    const id = nextId++
+    pending.set(id, { resolve })
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+const evaluate = async (expression) =>
+  (await send('Runtime.evaluate', { expression, awaitPromise: true })).result?.value
 
 await send('Page.enable')
 await send('Runtime.enable')
@@ -59,8 +73,14 @@ await sleep(1500)
 const states = [
   ['garage', ''],
   ['succès', 'document.getElementById("btn-achievements").click()'],
-  ['statistiques', 'document.querySelector("#achievements-dialog .dialog-close")?.click(); document.getElementById("btn-stats").click()'],
-  ['défis', 'document.querySelector("#stats-dialog .dialog-close")?.click(); document.getElementById("btn-challenges").click()'],
+  [
+    'statistiques',
+    'document.querySelector("#achievements-dialog .dialog-close")?.click(); document.getElementById("btn-stats").click()',
+  ],
+  [
+    'défis',
+    'document.querySelector("#stats-dialog .dialog-close")?.click(); document.getElementById("btn-challenges").click()',
+  ],
 ]
 
 let failures = 0
@@ -69,10 +89,14 @@ for (const [name, action] of states) {
     await evaluate(action)
     await sleep(400)
   }
-  const report = await evaluate(`axe.run().then((r) => JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))))`)
+  const report = await evaluate(
+    `axe.run().then((r) => JSON.stringify(r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))))`,
+  )
   const violations = JSON.parse(report ?? '[]')
   const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
-  console.log(`${name}: ${violations.length} violation(s)${serious.length ? ` — sérieuses: ${JSON.stringify(serious)}` : ''}`)
+  console.log(
+    `${name}: ${violations.length} violation(s)${serious.length ? ` — sérieuses: ${JSON.stringify(serious)}` : ''}`,
+  )
   failures += serious.length
 }
 

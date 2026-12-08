@@ -1,9 +1,12 @@
+import { achievements } from './content/achievements.ts'
 import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
 import { newGame, serviceScale } from './game/game.ts'
 import type { GameState } from './game/game.ts'
 
 const schemaVersion = 3
 export const saveKey = 'racktopia.save'
+
+const achievementIds = Object.fromEntries(achievements.map(({ id }) => [id, true]))
 
 type SaveStorage = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -52,11 +55,13 @@ function parseState(data: Record<string, unknown>): GameState | undefined {
 }
 
 function withHorizons(base: GameState, data: Record<string, unknown>): GameState | undefined {
-  const { aiReady, victory, parts, incident, incidentCooldown, stats } = data
+  const { aiReady, victory, parts, prestiges, incident, incidentCooldown, stats, achievements: earned } = data
   if ((aiReady !== undefined && typeof aiReady !== 'boolean')
     || (victory !== undefined && typeof victory !== 'boolean')
     || (parts !== undefined && !isCounter(parts))
-    || (incidentCooldown !== undefined && !isCounter(incidentCooldown))) return undefined
+    || (prestiges !== undefined && !isCounter(prestiges))
+    || (incidentCooldown !== undefined && !isCounter(incidentCooldown))
+    || (earned !== undefined && !isKnownList(earned, achievementIds))) return undefined
   if (incident !== undefined && incident !== null) {
     if (!isRecord(incident) || typeof incident.id !== 'string' || !Object.hasOwn(incidents, incident.id)
       || !isCounter(incident.left) || incident.left === 0) return undefined
@@ -75,6 +80,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     incident: incident === null || incident === undefined ? null : { id: (incident as { id: string }).id, left: (incident as { left: number }).left },
     incidentCooldown: incidentCooldown ?? base.incidentCooldown,
     stats: counter ?? base.stats,
+    achievements: earned ?? base.achievements,
   }
 }
 

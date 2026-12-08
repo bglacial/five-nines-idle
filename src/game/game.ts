@@ -1,3 +1,4 @@
+import { achievements } from '../content/achievements.ts'
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Requirement } from '../content/catalog.ts'
 
@@ -18,18 +19,35 @@ export type GameState = Readonly<{
   aiReady: boolean
   victory: boolean
   parts: number
+  prestiges: number
   incident: Readonly<{ id: string; left: number }> | null
   incidentCooldown: number
   stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number }>
+  achievements: readonly string[]
 }>
 
 export function newGame(): GameState {
   return {
     balance: 0, traffic: 0, inventory: {}, upgrades: [], contracts: [], roomReady: false,
     pausedContracts: [], awardedContracts: [], serviceHistory: {}, datacenterReady: false,
-    aiReady: false, victory: false, parts: 0, incident: null, incidentCooldown: 0,
-    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 },
+    aiReady: false, victory: false, parts: 0, prestiges: 0, incident: null, incidentCooldown: 0,
+    stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0 }, achievements: [],
   }
+}
+
+export function checkAchievements(state: GameState, stats = economy(state)): string[] {
+  return achievements.filter((achievement) => !state.achievements.includes(achievement.id) && achievement.check(state, stats))
+    .map(({ id }) => id)
+}
+
+export function grantAchievements(state: GameState, stats = economy(state)): GameState {
+  const gained = checkAchievements(state, stats)
+  return gained.length > 0 ? { ...state, achievements: [...state.achievements, ...gained] } : state
+}
+
+export function unlockAchievement(state: GameState, id: string): GameState {
+  if (!achievements.some((achievement) => achievement.id === id) || state.achievements.includes(id)) return state
+  return { ...state, achievements: [...state.achievements, id] }
 }
 
 export function missingRequirement(state: GameState, requirements: readonly Requirement[] = []) {
@@ -177,7 +195,12 @@ function add(base: number, delta: number) {
 }
 
 export function clickRequest(state: GameState): GameState {
-  return { ...state, balance: add(state.balance, economy(state).manual) }
+  const next = {
+    ...state,
+    balance: add(state.balance, economy(state).manual),
+    stats: { ...state.stats, clicks: state.stats.clicks + 1 },
+  }
+  return grantAchievements(next)
 }
 
 export function buy(state: GameState, id: string): GameState {
@@ -185,16 +208,17 @@ export function buy(state: GameState, id: string): GameState {
   if (!offer || offer.sold || offer.requirement || !offer.affordable) return state
 
   const balance = state.balance - offer.price * scale
-  return checkRoom(Object.hasOwn(equipment, id)
+  const next = checkRoom(Object.hasOwn(equipment, id)
     ? { ...state, balance, inventory: { ...state.inventory, [id]: offer.owned + 1 } }
     : { ...state, balance, upgrades: [...state.upgrades, id] })
+  return grantAchievements(next)
 }
 
 export function activate(state: GameState, id: string): GameState {
   const contract = Object.hasOwn(contracts, id) ? contracts[id] : undefined
   if (!contract || state.contracts.includes(id) || missingRequirement(state, contract.requirements)) return state
 
-  return checkRoom({ ...state, contracts: [...state.contracts, id] })
+  return grantAchievements(checkRoom({ ...state, contracts: [...state.contracts, id] }))
 }
 
 export function toggleService(state: GameState, id: string): GameState {
@@ -244,13 +268,17 @@ export function tick(state: GameState, rng: () => number = Math.random): GameSta
     (certify ? tuning.datacenterReward : 0) + (aiNow ? tuning.aiReward : 0) + (victoryNow ? tuning.victoryReward : 0))
   const balance = add(state.balance, stats.profit + bonus)
   const traffic = add(state.traffic, stats.served)
-  return {
+  const next: GameState = {
     ...state, balance, traffic, serviceHistory,
     datacenterReady: state.datacenterReady || certify,
     aiReady: state.aiReady || aiNow,
     victory: state.victory || victoryNow,
     awardedContracts: rewards.length > 0 ? [...state.awardedContracts, ...rewards.map(({ id }) => id)] : state.awardedContracts,
     incident: flow.incident, incidentCooldown: flow.incidentCooldown,
-    stats: { ...state.stats, seconds: state.stats.seconds + 1, incidents: flow.incidents },
+    stats: {
+      ...state.stats, seconds: state.stats.seconds + 1, incidents: flow.incidents,
+      earned: Math.round(state.stats.earned + Math.max(0, stats.profit) + bonus / scale),
+    },
   }
+  return grantAchievements(next, stats)
 }

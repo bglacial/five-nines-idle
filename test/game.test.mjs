@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
-import { activate, buy, clickRequest, economy, getOffer, newGame, roomConditions, scale, tick, toggleService } from '../src/game/game.ts'
+import { achievements } from '../src/content/achievements.ts'
+import { activate, buy, checkAchievements, clickRequest, economy, getOffer, grantAchievements, newGame, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
 
 test('le clic finance le premier PC, le contrat met la production en route', () => {
   let state = newGame()
@@ -174,6 +175,32 @@ test('les jalons Empire de l’IA et Cloud orbital se déclenchent une seule foi
   assert.equal(crowned.victory, true)
   assert.equal(crowned.balance - orbital.balance, milli(economy(crowned).profit) + 100_000 * scale)
   assert.equal(tick(crowned, () => 1).victory, true)
+})
+
+test('les succès se déclenchent par progression et se débloquent à la demande', () => {
+  const state = newGame()
+  assert.deepEqual(checkAchievements(state), [])
+  const clicked = clickRequest(state)
+  assert.deepEqual(clicked.achievements, ['first-click'])
+  assert.deepEqual(checkAchievements(clicked), [])
+
+  const rich = buy({ ...newGame(), balance: 30 * scale }, 'pc')
+  assert.deepEqual(rich.achievements, ['first-pc'])
+
+  const hand = { ...newGame(), inventory: { pc: 1 }, stats: { ...newGame().stats, clicks: 100 } }
+  assert.deepEqual(checkAchievements(hand), ['first-click', 'clicks-100', 'first-pc'])
+  const granted = grantAchievements(hand)
+  assert.deepEqual(granted.achievements, ['first-click', 'clicks-100', 'first-pc'])
+  assert.deepEqual(grantAchievements(granted).achievements, granted.achievements)
+  assert.deepEqual(unlockAchievement(granted, 'challenge-1').achievements, [...granted.achievements, 'challenge-1'])
+  assert.equal(unlockAchievement(granted, 'inconnu'), granted)
+
+  const ids = achievements.map(({ id }) => id)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const achievement of achievements) {
+    assert.match(achievement.id, /^[a-z][a-z0-9-]*$/)
+    assert.ok(achievement.name.length > 0 && achievement.hint.length > 0)
+  }
 })
 
 test('les incidents modifient l’économie, se déclenchent via le RNG et se replient', () => {

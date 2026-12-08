@@ -78,6 +78,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     aiReady: aiReady ?? base.aiReady,
     victory: victory ?? base.victory,
     parts: parts ?? base.parts,
+    prestiges: prestiges ?? base.prestiges,
     incident: incident === null || incident === undefined ? null : { id: (incident as { id: string }).id, left: (incident as { left: number }).left },
     incidentCooldown: incidentCooldown ?? base.incidentCooldown,
     stats: counter ?? base.stats,

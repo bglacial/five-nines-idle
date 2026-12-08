@@ -53,6 +53,58 @@ test('une salle vidéo en version 1 conserve sa progression et peut reprendre le
   assert.equal(tick(loadGame(storage).state).serviceHistory.backup.length, 2)
 })
 
+test('une sauvegarde v2 complète migrée vers v3 reçoit les défauts des ères Horizons', () => {
+  const legacy = JSON.stringify({
+    schemaVersion: 2, balance: 4_500_000, traffic: 12_550_500, inventory: { pc: 7, rack: 1, fan: 2 },
+    upgrades: [], contracts: ['blog', 'shop', 'video'], roomReady: true, datacenterReady: false,
+    pausedContracts: [], awardedContracts: [], serviceHistory: {},
+  })
+  const storage = memory(legacy)
+  const { state, issue } = loadGame(storage)
+  assert.equal(issue, undefined)
+  assert.equal(state.aiReady, false)
+  assert.equal(state.victory, false)
+  assert.equal(state.parts, 0)
+  assert.equal(state.prestiges, 0)
+  assert.equal(state.incident, null)
+  assert.equal(state.incidentCooldown, 0)
+  assert.deepEqual(state.stats, { clicks: 0, earned: 0, seconds: 0, incidents: 0 })
+  assert.deepEqual(state.achievements, [])
+  assert.equal(state.lastSeen, null)
+  assert.equal(economy(state).demand, 50)
+})
+
+test('une sauvegarde v3 avec incidents, succès et parts fait l’aller-retour complet', () => {
+  const storage = memory()
+  const state = {
+    ...newGame(), balance: 9_876_543, traffic: 400_000_000, inventory: { pc: 4, 'gpu-cluster': 3, 'cryo-cooling': 1 },
+    upgrades: ['overclock'], contracts: ['blog', 'chatbot', 'generative'], roomReady: true, datacenterReady: true, aiReady: true,
+    parts: 7, prestiges: 2, achievements: ['first-pc', 'ai', 'parts-10'], lastSeen: 1_760_000_000_000,
+    incident: { id: 'canicule', left: 12 }, incidentCooldown: 0,
+    stats: { clicks: 321, earned: 2_500_000, seconds: 9_000, incidents: 4 },
+  }
+  assert.equal(saveGame(storage, state), true)
+  assert.deepEqual(loadGame(storage), { state })
+})
+
+test('les champs Horizons invalides ouvrent une session temporaire', () => {
+  const base = { ...newGame(), schemaVersion: 3, datacenterReady: false, pausedContracts: [], awardedContracts: [], serviceHistory: {} }
+  for (const raw of [
+    JSON.stringify({ ...base, incident: { id: 'orage', left: 5 } }),
+    JSON.stringify({ ...base, incident: { id: 'panne', left: 0 } }),
+    JSON.stringify({ ...base, stats: { clicks: 0, earned: -1, seconds: 0, incidents: 0 } }),
+    JSON.stringify({ ...base, achievements: ['inconnu'] }),
+    JSON.stringify({ ...base, lastSeen: 'maintenant' }),
+    JSON.stringify({ ...base, parts: 1.5 }),
+  ]) {
+    const storage = memory(raw)
+    const { state, issue } = loadGame(storage)
+    assert.deepEqual(state, newGame())
+    assert.ok(issue)
+    assert.equal(storage.getItem(saveKey), raw)
+  }
+})
+
 test('sauvegarde illisible ou future conservée intacte', () => {
   const pro = { ...newGame(), schemaVersion: 2, contracts: ['blog', 'shop', 'video', 'backup'] }
   for (const raw of ['{', '{"schemaVersion":3}', '{"schemaVersion":1,"balance":-1}',

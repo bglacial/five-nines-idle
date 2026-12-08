@@ -14,4 +14,4 @@ Les ères successives (salle serveur, datacenter, IA, orbital) ont chacune ajout
 
 ## Conséquences
 
-Ajouter un équipement ou un contrat = une ligne de catalogue dans la majorité des cas. Coût : le moteur doit connaître chaque *variante* d'exigence ; le test de cohérence garde l'ensemble honnête.
+Ajouter un équipement ou un contrat = une ligne de catalogue dans la majorité des cas. Coût : le moteur doit connaître chaque _variante_ d'exigence ; le test de cohérence garde l'ensemble honnête.

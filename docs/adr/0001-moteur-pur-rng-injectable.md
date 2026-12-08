@@ -4,7 +4,7 @@
 
 ## Contexte
 
-Le jeu doit rester testable sans navigateur (les parcours simulés de 86 minutes de partie tiennent dans des tests node) tout en offrant du hasard en jeu (incidents). Un `Math.random`Called` direct dans le moteur rendrait ces parcours non déterministes et impossibles à borner.
+Le jeu doit rester testable sans navigateur (les parcours simulés de 86 minutes de partie tiennent dans des tests node) tout en offrant du hasard en jeu (incidents). Un `Math.random` direct dans le moteur rendrait ces parcours non déterministes et impossibles à borner.
 
 ## Décision
 

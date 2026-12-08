@@ -49,12 +49,16 @@ La capacité d'inférence (req/s GPU) se sert indépendamment de la capacité cl
 
 ## Développer et vérifier
 
-| Commande            | Résultat                                                              |
-| ------------------- | --------------------------------------------------------------------- |
-| `npm run typecheck` | Vérifie les types TypeScript.                                         |
-| `npm test`          | Teste le moteur, le catalogue, l'horloge, la sauvegarde et les défis. |
-| `npm run build`     | Vérifie les types et compile le jeu statique dans `dist/`.            |
-| `npm run preview`   | Sert le build localement.                                             |
+| Commande               | Résultat                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `npm run typecheck`    | Vérifie les types TypeScript (source et tests).                                 |
+| `npm test`             | Teste le moteur, le catalogue, l'horloge, la sauvegarde, les défis, le journal. |
+| `npm run lint`         | Passe ESLint (typescript-eslint).                                               |
+| `npm run format:check` | Vérifie le style Prettier.                                                      |
+| `npm run build`        | Vérifie les types et compile le jeu statique dans `dist/`.                      |
+| `npm run preview`      | Sert le build localement.                                                       |
+
+Les conventions de contribution et les décisions d'architecture tiennent dans [CONTRIBUTING.md](CONTRIBUTING.md) et [docs/adr/](docs/adr/).
 
 - Le catalogue et les paramètres de jeu se trouvent dans [`src/content/catalog.ts`](src/content/catalog.ts). Les prix et prérequis sont lus par le moteur et l’interface.
 - Le moteur et l’horloge sont dans [`src/game/`](src/game/). Les montants sont conservés en millièmes de crédit. Le moteur reste indépendant du DOM.

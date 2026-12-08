@@ -8,21 +8,28 @@ import { contracts, equipment, incidents, tuning, upgrades } from './content/cat
 import { createClock } from './game/clock.ts'
 import {
   activate,
-  buy,
+  buyMany,
+  bulkMax,
   catchUp,
   clickRequest,
   doPrestige,
   economy,
   newGame,
+  buyTalent,
+  resolveIncident,
+  rolloverDaily,
+  startDaily,
   tick,
   toggleService,
   unlockAchievement,
 } from './game/game.ts'
 import type { GameState } from './game/game.ts'
+import type { Difficulty } from './content/catalog.ts'
 import { loadGame, loadMuted, loadRecords, saveGame, saveMuted, saveRecords } from './save.ts'
 import { createDialogs } from './ui/dialogs.ts'
 import { createSound } from './ui/sound.ts'
-import { createView, element } from './ui/view.ts'
+import { createView, element, today } from './ui/view.ts'
+import type { Bulk } from './ui/view.ts'
 
 const storage = {
   getItem: (key: string) => window.localStorage.getItem(key),
@@ -49,10 +56,31 @@ function startGame(ownsSave: boolean) {
   const process = element<HTMLButtonElement>('process')
   const soundButton = element<HTMLButtonElement>('btn-sound')
   const prestigeEntry = element<HTMLDetailsElement>('prestige-entry')
+  let bulk: Bulk = 1
+  const bulkButtons = {
+    1: element<HTMLButtonElement>('bulk-1'),
+    10: element<HTMLButtonElement>('bulk-10'),
+    max: element<HTMLButtonElement>('bulk-max'),
+  } as const
+  const bulkLabel = element('bulk-label')
+  const difficultySelect = element<HTMLSelectElement>('difficulty-select')
+  function setBulk(next: Bulk) {
+    bulk = next
+    bulkLabel.textContent = `Achat ×${next === 'max' ? 'max' : next}`
+    for (const [key, button] of Object.entries(bulkButtons)) {
+      button.setAttribute('aria-pressed', String((key === 'max' ? 'max' : Number(key)) === next))
+    }
+    renderView()
+  }
   const view = createView(
     (id, pointer) => {
       const name = equipment[id]?.name ?? upgrades[id]?.name
-      const ok = apply(buy(state, id), `Achat confirmé. ${name}.`, pointer)
+      const result = buyMany(state, id, bulk === 'max' ? bulkMax(state, id) : bulk)
+      const ok = apply(
+        result.state,
+        result.bought > 0 ? `Achat confirmé. ${name} ×${result.bought}.` : undefined,
+        pointer,
+      )
       sound.play(ok ? 'buy' : 'error')
       return ok
     },
@@ -68,11 +96,21 @@ function startGame(ownsSave: boolean) {
       sound.play(ok ? 'contract' : 'error')
       return ok
     },
+    (id, pointer) => {
+      const ok = apply(startDaily(state, today()), 'Rendez-vous du jour activé.', pointer)
+      sound.play(ok ? 'contract' : 'error')
+      return ok
+    },
   )
   const dialogs = createDialogs({
     onChallenge: startChallenge,
     onAbandon: () => finishChallenge(false),
     onPrestige: confirmPrestige,
+    onTalent: (id) => {
+      const ok = apply(buyTalent(career, id))
+      sound.play(ok ? 'buy' : 'error')
+      if (ok) dialogs.showPrestige(career)
+    },
   })
 
   function showSaveStatus(error = false) {
@@ -167,6 +205,11 @@ function startGame(ownsSave: boolean) {
     prestigeEntry.hidden = run !== null || !career.datacenterReady
   }
 
+  function renderView(allowMotion = false) {
+    view.render(state, allowMotion, bulk)
+    difficultySelect.value = state.difficulty
+  }
+
   const clock = createClock(() => {
     if (run) return
     const previous = career
@@ -192,7 +235,7 @@ function startGame(ownsSave: boolean) {
     dialogs.showHud(def)
     updatePrestigeEntry()
     sound.play('challenge')
-    view.render(state)
+    renderView()
     view.say(`Défi lancé. ${def.name}. ${def.briefing}`)
   }
 
@@ -221,7 +264,7 @@ function startGame(ownsSave: boolean) {
     clock.suspend()
     dialogs.hideHud()
     updatePrestigeEntry()
-    view.render(state)
+    renderView()
     persist()
   }
 
@@ -237,7 +280,7 @@ function startGame(ownsSave: boolean) {
     sound.play('milestone')
     view.toast('Introduction en bourse', 'Nouvelle carrière lancée avec vos parts.')
     view.say('Introduction en bourse confirmée. Nouvelle carrière.')
-    view.render(state)
+    renderView()
     updatePrestigeEntry()
     persist()
   }
@@ -255,11 +298,16 @@ function startGame(ownsSave: boolean) {
       if (run.def.succeeded(run.state, economy(run.state))) finishChallenge(true)
       else if (run.elapsed >= run.def.timeLimit) finishChallenge(false)
     } else {
+      const date = today()
+      if (career.daily?.date !== date) {
+        career = rolloverDaily(career, date)
+        state = career
+      }
       clock.update(now)
     }
     if (refreshNeeded) {
       refreshNeeded = false
-      view.render(state)
+      renderView()
     }
     if (now - lastSavedAt >= 5_000) persist(now)
   }
@@ -284,7 +332,7 @@ function startGame(ownsSave: boolean) {
     dialogs.closeAll()
     dialogs.hideHud()
     updatePrestigeEntry()
-    view.render(state)
+    renderView()
     persist()
     element<HTMLDetailsElement>('reset-game').closest('details')?.removeAttribute('open')
     process.focus()
@@ -307,13 +355,42 @@ function startGame(ownsSave: boolean) {
     soundButton.setAttribute('aria-pressed', String(!muted))
     soundButton.textContent = muted ? 'Son coupé' : 'Son'
   }
-  soundButton.addEventListener('click', () => {
+  soundButton.addEventListener('click', toggleMute)
+  element('prestige-open').addEventListener('click', () => dialogs.showPrestige(career))
+  element('incident-choice').addEventListener('click', () => {
+    const ok = apply(resolveIncident(state), 'Incident résorbé.')
+    sound.play(ok ? 'buy' : 'error')
+  })
+  difficultySelect.addEventListener('change', () => {
+    const next = difficultySelect.value as Difficulty
+    if (run || next === career.difficulty) {
+      difficultySelect.value = state.difficulty
+      return
+    }
+    apply(
+      { ...career, difficulty: next },
+      `Difficulté ${next === 'standard' ? 'standard' : next === 'expert' ? 'expert' : 'détente'} appliquée.`,
+    )
+    view.say('Difficulté de la carrière modifiée.')
+  })
+  for (const [key, button] of Object.entries(bulkButtons)) {
+    button.addEventListener('click', () => setBulk(key === 'max' ? 'max' : Number(key) === 10 ? 10 : 1))
+  }
+  function toggleMute() {
     muted = !muted
     saveMuted(storage, muted)
     renderSoundButton()
     if (!muted) sound.play('click')
+  }
+  window.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    const tag = (event.target as HTMLElement | null)?.tagName
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+    if (event.key === '1') setBulk(1)
+    else if (event.key === '2') setBulk(10)
+    else if (event.key === '3') setBulk('max')
+    else if (event.key === 'm' || event.key === 'M') toggleMute()
   })
-  element('prestige-open').addEventListener('click', () => dialogs.showPrestige(career))
   element('victory-prestige').addEventListener('click', () => {
     dialogs.closeAll()
     dialogs.showPrestige(career)
@@ -354,10 +431,14 @@ function startGame(ownsSave: boolean) {
     }
   }
 
+  if (state.daily?.date !== today()) {
+    career = rolloverDaily(state, today())
+    state = career
+  }
   renderSoundButton()
   updatePrestigeEntry()
   showSaveStatus()
-  view.render(state)
+  renderView()
   updateVisibility()
 }
 

@@ -1,6 +1,8 @@
 import { achievements } from '../content/achievements.ts'
 import { challenges } from '../content/challenges.ts'
 import { journal } from '../content/journal.ts'
+import { talents } from '../content/catalog.ts'
+import type { TalentId } from '../content/catalog.ts'
 import type { Challenge } from '../content/challenges.ts'
 import { prestigeGain, scale } from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
@@ -32,6 +34,7 @@ export function createDialogs(handlers: {
   onChallenge: (id: string) => void
   onAbandon: () => void
   onPrestige: () => void
+  onTalent: (id: TalentId) => void
 }) {
   const dialogs = {
     challenges: element<HTMLDialogElement>('challenges-dialog'),
@@ -80,6 +83,7 @@ export function createDialogs(handlers: {
     dialogs.prestige.close()
     handlers.onPrestige()
   })
+  const talentList = element('talent-list')
   const offlineText = element('offline-text')
   const victoryText = element('victory-text')
   element('victory-continue').addEventListener('click', () => dialogs.victory.close())
@@ -173,10 +177,29 @@ export function createDialogs(handlers: {
     },
     showPrestige(state: GameState) {
       const gain = prestigeGain(state)
-      prestigeGainNote.textContent =
+      prestigeGainNote.textContent = `${
         gain > 0
           ? `L’introduction rapporte ${gain} part${gain === 1 ? '' : 's'} : +${format(gain * 5)} % de recettes sur tous les contrats.`
           : 'Il faut gagner davantage pour mériter de nouvelles parts.'
+      } Étincelles disponibles : ${state.sparks} ✦.`
+      talentList.replaceChildren()
+      for (const [id, talent] of Object.entries(talents) as Array<[TalentId, (typeof talents)[TalentId]]>) {
+        const level = state.talents[id] ?? 0
+        const cost = talent.costs[level]
+        const item = row(
+          talent.name,
+          `${'●'.repeat(level)}${'○'.repeat(talent.costs.length - level)} · ${talent.hint}`,
+          cost === undefined ? 'Talents maxés.' : `Coût : ${cost} ✦`,
+        )
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'offer-button'
+        button.textContent = cost === undefined ? 'Max' : `Acheter (${cost} ✦)`
+        button.disabled = cost === undefined || state.sparks < cost
+        button.addEventListener('click', () => handlers.onTalent(id))
+        item.append(button)
+        talentList.append(item)
+      }
       keepList.replaceChildren(
         row('Succès et records de défis', 'Aucune perte de progression longue.', 'Conservé'),
         row('Parts et statistiques cumulées', 'Elles alimentent le prochain calcul de parts.', 'Conservé'),

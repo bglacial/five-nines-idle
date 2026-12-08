@@ -1,7 +1,10 @@
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
+import { dailyFor } from '../content/dailies.ts'
 import {
   aiConditions,
+  bulkMax,
+  bulkPrice,
   certifiedServices,
   economy,
   getOffer,
@@ -146,6 +149,7 @@ const scene = element('scene')
 const milestone = element('milestone')
 const props = element('scene-objects')
 const incidentBanner = element('incident-banner')
+const incidentChoice = element<HTMLButtonElement>('incident-choice')
 const inferenceReading = element('inference-reading')
 const inferenceMeter = element<HTMLMeterElement>('inference-meter')
 const ribbon = element('era-ribbon')
@@ -350,7 +354,13 @@ function renderDiagnostic(state: GameState, stats: ReturnType<typeof economy>) {
 
 type OfferAction = (id: string, pointer: boolean) => boolean
 
-export function createView(onBuy: OfferAction, onContract: OfferAction) {
+export type Bulk = 1 | 10 | 'max'
+
+export function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily: OfferAction) {
   const purchases = [
     ...Object.entries(equipment).map(([id, item]) => ({
       id,
@@ -369,6 +379,9 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
     element(section).append(offer.item)
     return { ...offer, id, name, datacenterOffer: requirements?.some((rule) => 'contract' in rule) }
   })
+  const dailyOffer = row('Rendez-vous du jour', 'daily', '', 'contract', (pointer) => onDaily('daily', pointer))
+  element('contracts').prepend(dailyOffer.item)
+
   const clients = Object.entries(contracts).map(([id, contract]) => {
     const { sla, rate } = contract
     const demand = contract.inference ?? contract.demand ?? 0
@@ -409,7 +422,7 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
   }
 
   return {
-    render(state: GameState, allowMotion = false) {
+    render(state: GameState, allowMotion = false, bulk: Bulk = 1) {
       const stats = economy(state)
       renderObjective(state, stats)
       renderDiagnostic(state, stats)
@@ -456,15 +469,17 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
       for (const { id, name, update, item, datacenterOffer } of purchases) {
         item.hidden = Boolean(datacenterOffer && !state.roomReady)
         const offer = getOffer(state, id)!
-        const gap = Math.ceil((offer.price * scale - state.balance) / scale)
+        const count = bulk === 'max' ? bulkMax(state, id) : bulk
+        const total = bulkPrice(state, id, Math.max(count, 1))
+        const gap = Math.ceil((total * scale - state.balance) / scale)
         const reason = offer.sold
           ? ''
           : offer.requirement
             ? requirementLabel(offer.requirement)
-            : !offer.affordable
+            : !offer.affordable || total > state.balance / scale
               ? `Il manque ${credits(gap)}`
               : ''
-        const value = offer.sold ? 'Acheté' : credits(offer.price)
+        const value = offer.sold ? 'Acheté' : count > 1 ? `×${count} · ${credits(total)}` : credits(offer.price)
         update(
           value,
           offer.sold ? `${name} acheté` : `Acheter ${name} pour ${value}`,
@@ -474,6 +489,30 @@ export function createView(onBuy: OfferAction, onContract: OfferAction) {
           offer.sold ? 0 : offer.owned,
         )
       }
+      const date = today()
+      const pool = dailyFor(date)
+      const signed = state.daily?.date === date
+      const finished = signed && state.daily?.done === true
+      dailyOffer.update(
+        !signed ? 'Activer' : finished ? 'Terminé' : 'En cours',
+        !signed
+          ? 'Activer le rendez-vous du jour'
+          : finished
+            ? 'Rendez-vous du jour terminé'
+            : 'Rendez-vous du jour en cours',
+        !signed
+          ? `${pool.name} · +${format(pool.demand)} req/s · ${credits(pool.rate)}/req · prime ${credits(pool.bonus)}`
+          : finished
+            ? `Prime de ${credits(pool.bonus)} encaissée pour aujourd’hui.`
+            : `${format(state.daily!.served)} / ${format(pool.demand)} req/s servis · prime ${credits(pool.bonus)}`,
+        !signed,
+        finished,
+        0,
+      )
+      const choice = incident?.choice
+      const canPay = Boolean(choice) && state.balance >= (choice?.cost ?? 0) * scale
+      incidentChoice.hidden = !canPay || !choice
+      if (canPay && choice) incidentChoice.textContent = `${choice.label} · ${credits(choice.cost)}`
       for (const { id, name, demand, sla, requirements, update, def } of clients) {
         const signed = state.contracts.includes(id)
         const requirement = missingRequirement(state, requirements)

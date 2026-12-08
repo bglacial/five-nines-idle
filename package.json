@@ -18,7 +18,8 @@
     "preview": "vite preview",
     "test:ui": "vitest run",
     "verify": "npm run typecheck && npm test && npm run test:ui && npm run lint && npm run format:check && npm run build",
-    "a11y": "node scripts/a11y.mjs"
+    "a11y": "node scripts/a11y.mjs",
+    "balance": "node --experimental-strip-types scripts/balance.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

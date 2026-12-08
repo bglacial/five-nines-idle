@@ -5,6 +5,7 @@ import type { Requirement } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
 import { dailies, dailyFor } from '../src/content/dailies.ts'
+import { playToVictory } from './bot.ts'
 import { journal } from '../src/content/journal.ts'
 import type { GameState } from '../src/game/game.ts'
 import {
@@ -497,73 +498,12 @@ for (const [name, path] of Object.entries(paths)) {
 }
 
 test('partie de zéro à la victoire Orbitale', (t) => {
-  let state = activate(newGame(), 'blog')
-  let seconds = 0
-  const step = () => {
-    assert.ok(++seconds <= 10_800, 'La victoire dépasse les 3 h simulées')
-    if ((state.inventory.pc ?? 0) === 0) state = clickRequest(state)
-    state = activate(state, 'shop')
-    state = tick(state, () => 1)
-  }
-  const until = (predicate: (current: GameState) => boolean) => {
-    while (!predicate(state)) step()
-  }
-  const buyTo = (id: string, quantity: number) => {
-    while ((state.inventory[id] ?? 0) < quantity) {
-      while (!getOffer(state, id)!.affordable) step()
-      state = buy(state, id)
-    }
-  }
-
-  buyTo('pc', 3)
-  buyTo('fan', 1)
-  buyTo('pc', 7)
-  until((current: GameState) => current.traffic >= 11_000 * scale)
-  buyTo('rack', 1)
-  buyTo('fan', 2)
-  until((current: GameState) => current.roomReady)
-  const roomAt = seconds
-
-  state = activate(state, 'video')
-  buyTo('eco-server', 1)
-  buyTo('industrial-cooling', 1)
-  until((current: GameState) => economy(current).served === 50)
-  buyTo('uplink', 1)
-  buyTo('eco-server', 3)
-  buyTo('rack', 2)
-  buyTo('industrial-cooling', 2)
-  buyTo('fan', 4)
-  state = activate(state, 'backup')
-  until((current: GameState) => economy(current).served === 80)
-  state = toggleService(activate(state, 'live'), 'live')
-  buyTo('fiber', 1)
-  buyTo('dense-server', 1)
-  buyTo('liquid-cooling', 1)
-  state = toggleService(state, 'live')
-  until((current: GameState) => economy(current).served === 125)
-  buyTo('eco-server', 4)
-  buyTo('rack', 3)
-  state = activate(state, 'payments')
-  until((current: GameState) => economy(current).served === 180)
-  until((current: GameState) => current.datacenterReady)
-  const datacenterAt = seconds
-
-  buyTo('cryo-cooling', 2)
-  buyTo('gpu-cluster', 3)
-  state = activate(activate(state, 'chatbot'), 'generative')
-  until((current: GameState) => current.aiReady)
-  const aiAt = seconds
-
-  buyTo('orbital-module', 2)
-  buyTo('laser-link', 1)
-  state = activate(state, 'deepspace')
-  until((current: GameState) => economy(current).served === 480)
-  until((current: GameState) => current.victory)
+  const run = playToVictory()
   const minutes = (value: number) => `${Math.floor(value / 60)} min ${value % 60} s`
   t.diagnostic(
-    `Salle ${minutes(roomAt)} · Datacenter ${minutes(datacenterAt)} · IA ${minutes(aiAt)} · Victoire ${minutes(seconds)}`,
+    `Salle ${minutes(run.roomAt)} · Datacenter ${minutes(run.datacenterAt)} · IA ${minutes(run.aiAt)} · Victoire ${minutes(run.victoryAt)}`,
   )
-  assert.equal(state.victory, true)
+  assert.equal(run.state.victory, true)
 })
 
 test('le catalogue est cohérent et les prérequis matériels sont acycliques', () => {

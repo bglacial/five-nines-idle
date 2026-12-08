@@ -221,6 +221,27 @@ export function activate(state: GameState, id: string): GameState {
   return grantAchievements(checkRoom({ ...state, contracts: [...state.contracts, id] }))
 }
 
+export function prestigeParts(state: GameState) {
+  return Math.floor(Math.cbrt(state.stats.earned / 20_000))
+}
+
+export function prestigeGain(state: GameState) {
+  return Math.max(0, prestigeParts(state) - state.parts)
+}
+
+export function doPrestige(state: GameState): GameState {
+  if (!state.datacenterReady || prestigeGain(state) === 0) return state
+
+  const next: GameState = {
+    ...newGame(),
+    parts: prestigeParts(state),
+    prestiges: state.prestiges + 1,
+    stats: state.stats,
+    achievements: state.achievements,
+  }
+  return grantAchievements(next)
+}
+
 export function toggleService(state: GameState, id: string): GameState {
   if (!state.contracts.includes(id) || !contracts[id]?.sla) return state
   if (state.pausedContracts.includes(id)) {

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { contracts, equipment, incidents, tuning, upgrades } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
-import { activate, buy, checkAchievements, clickRequest, economy, getOffer, grantAchievements, newGame, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
+import { activate, buy, checkAchievements, clickRequest, doPrestige, economy, getOffer, grantAchievements, newGame, prestigeGain, prestigeParts, roomConditions, scale, tick, toggleService, unlockAchievement } from '../src/game/game.ts'
 
 test('le clic finance le premier PC, le contrat met la production en route', () => {
   let state = newGame()
@@ -201,6 +201,59 @@ test('les succès se déclenchent par progression et se débloquent à la demand
     assert.match(achievement.id, /^[a-z][a-z0-9-]*$/)
     assert.ok(achievement.name.length > 0 && achievement.hint.length > 0)
   }
+})
+
+test('le prestige redistribue les parts et relance une carrière propre', () => {
+  const locked = { ...newGame(), stats: { ...newGame().stats, earned: 1_000_000 } }
+  assert.equal(doPrestige(locked), locked)
+
+  const rich = {
+    ...newGame(), roomReady: true, datacenterReady: true,
+    balance: 500_000 * scale, traffic: 50_000 * scale,
+    inventory: { pc: 3, rack: 1, fan: 2 }, contracts: ['blog', 'shop'], upgrades: ['cpu'],
+    achievements: ['first-pc'],
+    stats: { clicks: 10, earned: 1_000_000, seconds: 500, incidents: 0 },
+  }
+  assert.equal(prestigeParts(rich), 3)
+  assert.equal(prestigeGain(rich), 3)
+  const reborn = doPrestige(rich)
+  assert.equal(reborn.parts, 3)
+  assert.equal(reborn.prestiges, 1)
+  assert.equal(reborn.balance, 0)
+  assert.deepEqual(reborn.inventory, {})
+  assert.deepEqual(reborn.contracts, [])
+  assert.equal(reborn.roomReady, false)
+  assert.equal(reborn.datacenterReady, false)
+  assert.equal(reborn.aiReady, false)
+  assert.deepEqual(reborn.achievements, ['first-pc', 'first-click', 'prestige-1'])
+  assert.deepEqual(reborn.stats, rich.stats)
+  assert.equal(economy(reborn).revenueMultiplier, 1.15)
+  assert.equal(doPrestige(reborn), reborn)
+})
+
+test('une carrière repart plus vite grâce aux parts', (t) => {
+  const run = (parts) => {
+    let state = activate({ ...newGame(), parts }, 'blog')
+    const targets = [['pc', 3], ['fan', 1], ['pc', 7], ['rack', 1], ['fan', 2]]
+    let stage = 0
+    for (let seconds = 1; seconds <= 1_200; seconds++) {
+      if (!state.inventory.pc) state = clickRequest(state)
+      state = activate(state, 'shop')
+      const [id, target] = targets[stage] ?? []
+      if (id) {
+        state = buy(state, id)
+        if ((state.inventory[id] ?? 0) >= target) stage++
+      }
+      if (state.roomReady) return seconds
+      state = tick(state, () => 1)
+    }
+    return Number.POSITIVE_INFINITY
+  }
+  const fresh = run(0)
+  const boosted = run(6)
+  t.diagnostic(`salle serveur en ${fresh}s sans parts, ${boosted}s avec 6 parts`)
+  assert.ok(Number.isFinite(fresh))
+  assert.ok(boosted <= fresh)
 })
 
 test('les incidents modifient l’économie, se déclenchent via le RNG et se replient', () => {

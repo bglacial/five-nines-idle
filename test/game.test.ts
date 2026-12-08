@@ -4,6 +4,7 @@ import { contracts, equipment, incidents, tuning, upgrades } from '../src/conten
 import type { Requirement } from '../src/content/catalog.ts'
 import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
+import { journal } from '../src/content/journal.ts'
 import type { GameState } from '../src/game/game.ts'
 import {
   activate,
@@ -717,6 +718,16 @@ test('le prestige après victoire remet les ères à zéro mais garde succès, p
   assert.ok(reborn.parts >= 9)
   for (const id of crowned.achievements) assert.ok(reborn.achievements.includes(id), id)
   assert.deepEqual(reborn.stats, crowned.stats)
+})
+
+test('le journal couvre chaque jalon dans l’ordre', () => {
+  assert.deepEqual(
+    journal.map(({ step }) => step),
+    [1, 2, 3, 4],
+  )
+  for (const entry of journal) {
+    assert.ok(entry.title.length > 0 && entry.text.length > 40)
+  }
 })
 
 test('les succès secrets se débloquent avec discrétion et restent comptés', () => {

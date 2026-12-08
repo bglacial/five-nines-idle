@@ -98,29 +98,33 @@ function startGame(ownsSave: boolean) {
   }
 
   function celebrate(prev: GameState, next: GameState) {
-    const milestones: Array<[boolean, string, string]> = [
+    const milestones: Array<[boolean, number, string, string]> = [
       [
         !prev.roomReady && next.roomReady,
+        1,
         'Salle serveur opérationnelle',
         'Demande servie, profit positif, installation stable.',
       ],
       [
         !prev.datacenterReady && next.datacenterReady,
+        2,
         'Datacenter certifié',
         `Prime de ${tuning.datacenterReward.toLocaleString('fr-FR')} CR encaissée.`,
       ],
       [
         !prev.aiReady && next.aiReady,
+        3,
         'Empire de l’IA certifié',
         `Prime de ${tuning.aiReward.toLocaleString('fr-FR')} CR encaissée.`,
       ],
-      [!prev.victory && next.victory, 'Cloud orbital opérationnel', 'Objectif final atteint. La partie continue.'],
+      [!prev.victory && next.victory, 4, 'Cloud orbital opérationnel', 'Objectif final atteint. La partie continue.'],
     ]
-    for (const [fired, title, message] of milestones) {
+    for (const [fired, step, title, message] of milestones) {
       if (fired) {
         view.toast(title, message)
         view.say(`${title}. ${message}`)
         sound.play(next.victory ? 'victory' : 'milestone')
+        dialogs.showJournal(step)
       }
     }
     const incident = next.incident

@@ -1,5 +1,6 @@
 import { achievements } from '../content/achievements.ts'
 import { challenges } from '../content/challenges.ts'
+import { journal } from '../content/journal.ts'
 import type { Challenge } from '../content/challenges.ts'
 import { prestigeGain, scale } from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
@@ -39,6 +40,7 @@ export function createDialogs(handlers: {
     prestige: element<HTMLDialogElement>('prestige-dialog'),
     offline: element<HTMLDialogElement>('offline-dialog'),
     victory: element<HTMLDialogElement>('victory-dialog'),
+    journal: element<HTMLDialogElement>('journal-dialog'),
   }
   for (const dialog of Object.values(dialogs)) {
     dialog.querySelector('.dialog-close')?.addEventListener('click', () => dialog.close())
@@ -82,15 +84,22 @@ export function createDialogs(handlers: {
   const victoryText = element('victory-text')
   element('victory-continue').addEventListener('click', () => dialogs.victory.close())
 
-  function stat(label: string, value: string) {
+  function statRow(label: string, value: string) {
     const wrapper = document.createElement('div')
     const term = document.createElement('dt')
     term.textContent = label
     const detail = document.createElement('dd')
     detail.textContent = value
     wrapper.append(term, detail)
-    statsList.append(wrapper)
+    return wrapper
   }
+
+  function stat(label: string, value: string) {
+    statsList.append(statRow(label, value))
+  }
+
+  const counters = element('achievement-counters')
+  const journalList = element('journal-list')
 
   return {
     showChallenges(records: Record<string, number>) {
@@ -104,16 +113,30 @@ export function createDialogs(handlers: {
       achievementList.replaceChildren()
       for (const achievement of achievements) {
         const earned = state.achievements.includes(achievement.id)
+        const secret = achievement.secret === true
         const item = row(
-          earned ? achievement.name : 'Succès verrouillé',
-          earned ? achievement.hint : 'Indice : ' + achievement.hint,
-          earned ? 'Obtenu' : 'À débloquer',
+          earned ? achievement.name : secret ? '???' : 'Succès verrouillé',
+          `Indice : ${achievement.hint}`,
+          earned ? 'Obtenu' : secret ? 'Succès secret à découvrir' : 'À débloquer',
         )
         item.classList.toggle('is-done', earned)
         achievementList.append(item)
       }
       achievementCount.textContent = `${state.achievements.length} / ${achievements.length} succès obtenus.`
+      counters.replaceChildren(
+        statRow('Clics à la main', format(state.stats.clicks)),
+        statRow('Incidents subis', format(state.stats.incidents)),
+        statRow('Temps de jeu', clock(state.stats.seconds)),
+        statRow('Carrières en bourse', format(state.prestiges)),
+      )
       dialogs.achievements.showModal()
+    },
+    showJournal(step: number) {
+      const entry = journal.find((candidate) => candidate.step === step)
+      if (!entry) return
+      element('journal-title').textContent = entry.title
+      element('journal-text').textContent = entry.text
+      dialogs.journal.showModal()
     },
     showStats(state: GameState, records: Record<string, number>) {
       statsList.replaceChildren()
@@ -138,6 +161,13 @@ export function createDialogs(handlers: {
       for (const def of challenges) {
         const best = records[def.id]
         if (best !== undefined) stat(`Record · ${def.name}`, clock(best))
+      }
+      journalList.replaceChildren()
+      const reached =
+        Number(state.roomReady) + Number(state.datacenterReady) + Number(state.aiReady) + Number(state.victory)
+      for (const entry of journal) {
+        if (entry.step > reached) continue
+        journalList.append(row(entry.title, entry.text, 'Journal du fondateur'))
       }
       dialogs.stats.showModal()
     },

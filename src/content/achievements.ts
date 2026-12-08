@@ -8,6 +8,8 @@ export type Achievement = {
   id: string
   name: string
   hint: string
+  /** Les succès secrets ne montrent ni nom ni état tant qu'ils sont verrouillés. */
+  secret?: boolean
   check: (state: GameState, stats: Stats) => boolean
 }
 
@@ -158,5 +160,26 @@ export const achievements: readonly Achievement[] = [
     name: 'Réserve saturée',
     hint: 'Sers 180 requêtes par seconde d’un seul souffle.',
     check: (_state, stats) => stats.served >= 180,
+  },
+  {
+    id: 'pur-clic',
+    name: 'La main du fondateur',
+    hint: 'Certifier la salle serveur avec trois cents clics à la main.',
+    secret: true,
+    check: (state) => state.roomReady && state.stats.clicks >= 300,
+  },
+  {
+    id: 'endurant',
+    name: 'Vétéran des pannes',
+    hint: 'Subir vingt-cinq incidents sans abandonner.',
+    secret: true,
+    check: (state) => state.stats.incidents >= 25,
+  },
+  {
+    id: 'rapid',
+    name: 'Éclair de génie',
+    hint: 'Atteindre le cloud orbital en moins de deux heures de jeu visible.',
+    secret: true,
+    check: (state) => state.victory && state.stats.seconds <= 7_200,
   },
 ]

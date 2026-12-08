@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { challenges } from '../src/content/challenges.ts'
 import { buy, economy, scale, tick } from '../src/game/game.ts'
+import type { GameState } from '../src/game/game.ts'
 
-function play(id, strategy) {
+function play(id: string, strategy: (state: GameState, seconds: number) => GameState) {
   const def = challenges.find((challenge) => challenge.id === id)
   assert.ok(def, `défi inconnu : ${id}`)
   let state = def.start()
   for (let seconds = 1; seconds <= def.timeLimit; seconds++) {
     state = strategy(state, seconds)
     state = tick(state, () => 1)
-    if (def.succeeded(state, economy(state), seconds)) return seconds
+    if (def.succeeded(state, economy(state))) return seconds
   }
   return Number.POSITIVE_INFINITY
 }
@@ -23,12 +24,12 @@ test('les défis sont bornés, uniques et jamais réussis d’office', () => {
     assert.ok(Number.isSafeInteger(def.timeLimit) && def.timeLimit > 0)
     const start = def.start()
     assert.equal(start.balance >= 0, true)
-    assert.equal(def.succeeded(start, economy(start), 0), false, def.id)
+    assert.equal(def.succeeded(start, economy(start)), false, def.id)
   }
 })
 
 test('Premier pas se gagne au clic sous la limite', (t) => {
-  const seconds = play('premier-pas', (state) => {
+  const seconds = play('premier-pas', (state: GameState) => {
     const clicked = { ...state, balance: state.balance + economy(state).manual * scale }
     return clicked
   })
@@ -37,7 +38,7 @@ test('Premier pas se gagne au clic sous la limite', (t) => {
 })
 
 test('La grappe stabilise douze requêtes servies', (t) => {
-  const seconds = play('la-grappe', (state) => {
+  const seconds = play('la-grappe', (state: GameState) => {
     const stats = economy(state)
     const next = stats.heat > stats.cooling ? buy(state, 'fan') : buy(state, 'pc')
     return next === state ? state : next
@@ -47,7 +48,7 @@ test('La grappe stabilise douze requêtes servies', (t) => {
 })
 
 test('Surchauffe refroidit jusqu’à servir toute la capacité', (t) => {
-  const seconds = play('surchauffe', (state) => {
+  const seconds = play('surchauffe', (state: GameState) => {
     const stats = economy(state)
     return stats.heat > stats.cooling ? buy(state, 'fan') : state
   })
@@ -56,7 +57,7 @@ test('Surchauffe refroidit jusqu’à servir toute la capacité', (t) => {
 })
 
 test('Le grand soir encaisse dix mille crédits', (t) => {
-  const seconds = play('grand-soir', (state) => {
+  const seconds = play('grand-soir', (state: GameState) => {
     const stats = economy(state)
     if (stats.heat > stats.cooling) return buy(state, 'fan')
     const owned = state.inventory['eco-server'] ?? 0

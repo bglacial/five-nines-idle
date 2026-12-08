@@ -3,11 +3,11 @@ import { test } from 'node:test'
 import { activate, buy, economy, newGame, tick, toggleService } from '../src/game/game.ts'
 import { loadGame, saveGame, saveKey } from '../src/save.ts'
 
-function memory(raw = null) {
-  const items = new Map([[saveKey, raw]])
+function memory(raw: string | null = null) {
+  const items = new Map<string, string | null>([[saveKey, raw]])
   return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => items.set(key, value),
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => items.set(key, value),
   }
 }
 
@@ -24,7 +24,7 @@ test('absence de sauvegarde et restauration d’une partie active', () => {
     roomReady: true,
   }
   assert.equal(saveGame(storage, state), true)
-  assert.equal(JSON.parse(storage.getItem(saveKey)).schemaVersion, 3)
+  assert.equal(JSON.parse(storage.getItem(saveKey)!).schemaVersion, 3)
   assert.deepEqual(loadGame(storage), { state })
 })
 
@@ -48,8 +48,9 @@ test('une salle vidéo en version 1 conserve sa progression et peut reprendre le
   const legacy =
     '{"schemaVersion":1,"balance":16000000,"traffic":12550500,"inventory":{"pc":7,"rack":1,"fan":2,"eco-server":1,"industrial-cooling":1},"upgrades":[],"contracts":["blog","shop","video"],"roomReady":true}'
   const storage = memory(legacy)
-  let { state, issue } = loadGame(storage)
-  assert.equal(issue, undefined)
+  const loaded = loadGame(storage)
+  let { state } = loaded
+  assert.equal(loaded.issue, undefined)
   assert.equal(storage.getItem(saveKey), legacy)
   assert.equal(state.balance, 16_000_000)
   assert.equal(state.traffic, 12_550_500)
@@ -57,11 +58,11 @@ test('une salle vidéo en version 1 conserve sa progression et peut reprendre le
 
   state = buy(activate(state, 'backup'), 'uplink')
   state = tick(toggleService(activate(state, 'live'), 'live'), () => 1)
-  assert.equal(state.serviceHistory.backup.length, 1)
+  assert.equal(state.serviceHistory.backup!.length, 1)
   assert.deepEqual(state.pausedContracts, ['live'])
   assert.equal(saveGame(storage, state), true)
   assert.deepEqual(loadGame(storage), { state })
-  assert.equal(tick(loadGame(storage).state).serviceHistory.backup.length, 2)
+  assert.equal(tick(loadGame(storage).state).serviceHistory.backup!.length, 2)
 })
 
 test('une sauvegarde v2 complète migrée vers v3 reçoit les défauts des ères Horizons', () => {

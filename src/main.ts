@@ -1,5 +1,7 @@
 import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/chakra-petch/latin-500.css'
+import '@fontsource/chakra-petch/latin-700.css'
 import './style.css'
 import { achievements } from './content/achievements.ts'
 import { challenges } from './content/challenges.ts'

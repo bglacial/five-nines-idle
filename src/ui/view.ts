@@ -86,7 +86,14 @@ function upgradeEffect({ effect }: Upgrade) {
   return `−${format((1 - effect.electricityMultiplier) * 100)} % d’électricité des machines`
 }
 
-function row(name: string, id: string, effect: string, icon: string, action: (pointer: boolean) => boolean) {
+function row(
+  name: string | (() => string),
+  id: string,
+  effect: string,
+  icon: string,
+  action: (pointer: boolean) => boolean,
+) {
+  const nameOf = typeof name === 'function' ? name : () => name
   const item = document.createElement('li')
   item.className = 'offer'
   item.innerHTML = `
@@ -101,7 +108,7 @@ function row(name: string, id: string, effect: string, icon: string, action: (po
   const button = item.querySelector('button')!
   const price = item.querySelector<HTMLElement>('.offer-price')!
   mark.classList.add(`icon--${icon}`)
-  title.textContent = name
+  title.textContent = nameOf()
   description.id = `effect-${id}`
   description.textContent = effect
   requirement.id = `requirement-${id}`
@@ -133,7 +140,7 @@ function row(name: string, id: string, effect: string, icon: string, action: (po
       owned = 0,
       warning = false,
     ) {
-      const titleText = owned > 0 ? `${name} ×${format(owned)}` : name
+      const titleText = owned > 0 ? `${nameOf()} ×${format(owned)}` : nameOf()
       if (title.textContent !== titleText) title.textContent = titleText
       if (price.textContent !== value) price.textContent = value
       button.setAttribute('aria-label', label)
@@ -366,21 +373,41 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
     ...Object.entries(equipment).map(([id, item]) => ({
       id,
       ...item,
+      get name() {
+        return item.name
+      },
       effectText: equipmentEffect(item),
       section: item.bandwidth ? 'network' : 'equipment',
     })),
     ...Object.entries(upgrades).map(([id, item]) => ({
       id,
       ...item,
+      get name() {
+        return item.name
+      },
       effectText: upgradeEffect(item),
       section: 'upgrades',
     })),
-  ].map(({ id, name, icon, effectText, section, requirements }) => {
-    const offer = row(name, id, effectText, icon, (pointer) => onBuy(id, pointer))
+  ].map((entry) => {
+    const { id, icon, effectText, section, requirements } = entry
+    const name = entry.name
+    const offer = row(
+      () => entry.name,
+      id,
+      effectText,
+      icon,
+      (pointer) => onBuy(id, pointer),
+    )
     element(section).append(offer.item)
     return { ...offer, id, name, datacenterOffer: requirements?.some((rule) => 'contract' in rule) }
   })
-  const dailyOffer = row('Rendez-vous du jour', 'daily', '', 'contract', (pointer) => onDaily('daily', pointer))
+  const dailyOffer = row(
+    () => t('daily.row'),
+    'daily',
+    '',
+    'contract',
+    (pointer) => onDaily('daily', pointer),
+  )
   element('contracts').prepend(dailyOffer.item)
 
   const clients = Object.entries(contracts).map(([id, contract]) => {
@@ -392,7 +419,13 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
     const effect = sla
       ? `${volume} · ${credits(rate!)}/req · ≥ ${sla.target} % sur ${tuning.serviceWindow} s · −${credits(sla.penalty)}/s sous le seuil · Prime ${credits(sla.bonus)}`
       : volume
-    const offer = row(contract.name, id, effect, 'contract', (pointer) => onContract(id, pointer))
+    const offer = row(
+      () => contract.name,
+      id,
+      effect,
+      'contract',
+      (pointer) => onContract(id, pointer),
+    )
     element(sla ? 'pro-contracts' : 'contracts').append(offer.item)
     return { ...offer, id, ...contract, demand, def: contract }
   })

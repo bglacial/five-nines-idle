@@ -53,8 +53,11 @@ function startGame(ownsSave: boolean) {
   let run: Run | null = null
   let records = loadRecords(storage)
   let muted = loadMuted(storage)
+  const loadNote = ownsSave ? loaded.issue : undefined
   let saveIssue = ownsSave
-    ? loaded.issue
+    ? loaded.blocking
+      ? loaded.issue
+      : undefined
     : 'La partie est ouverte dans un autre onglet. Recharge cette page après l’avoir fermé pour pouvoir sauvegarder.'
   let refreshNeeded = false
   let lastSavedAt = performance.now()
@@ -130,7 +133,7 @@ function startGame(ownsSave: boolean) {
     } else if (error) {
       view.saveStatus('Sauvegarde indisponible', 'La partie continue. La sauvegarde sera retentée automatiquement.')
     } else {
-      view.saveStatus('Sauvegarde locale')
+      view.saveStatus('Sauvegarde locale', loadNote)
       resetNote.textContent = 'La progression sauvegardée sera effacée.'
     }
   }

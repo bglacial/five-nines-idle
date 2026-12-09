@@ -8,6 +8,7 @@ import type { GameState } from './game/game.ts'
 const schemaVersion = 3
 export const saveKey = 'racktopia.save'
 export const backupKey = 'racktopia.backup'
+export const brokenKey = 'racktopia.broken'
 
 const achievementIds = Object.fromEntries(achievements.map(({ id }) => [id, true]))
 
@@ -126,21 +127,23 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
   }
   let counter: GameState['stats'] | undefined
   if (stats !== undefined) {
+    // Les compteurs ajoutés après coup (dailies…) restent optionnels : une vieille
+    // sauvegarde migrée complète sa progression au lieu d'être jetée.
     if (
       !isRecord(stats) ||
-      !isCounter(stats.clicks) ||
-      !isCounter(stats.earned) ||
-      !isCounter(stats.seconds) ||
-      !isCounter(stats.incidents) ||
-      !isCounter(stats.dailies)
+      (stats.clicks !== undefined && !isCounter(stats.clicks)) ||
+      (stats.earned !== undefined && !isCounter(stats.earned)) ||
+      (stats.seconds !== undefined && !isCounter(stats.seconds)) ||
+      (stats.incidents !== undefined && !isCounter(stats.incidents)) ||
+      (stats.dailies !== undefined && !isCounter(stats.dailies))
     )
       return undefined
     counter = {
-      clicks: stats.clicks,
-      earned: stats.earned,
-      seconds: stats.seconds,
-      incidents: stats.incidents,
-      dailies: stats.dailies,
+      clicks: stats.clicks ?? 0,
+      earned: stats.earned ?? 0,
+      seconds: stats.seconds ?? 0,
+      incidents: stats.incidents ?? 0,
+      dailies: stats.dailies ?? 0,
     }
   }
   return {
@@ -182,28 +185,49 @@ function validTalents(value: unknown): value is Record<string, number> {
   )
 }
 
-export function loadGame(storage: SaveStorage): { state: GameState; issue?: string } {
+export function loadGame(storage: SaveStorage): {
+  state: GameState
+  issue?: string
+  blocking?: boolean
+} {
   let saved: string | null
   try {
     saved = storage.getItem(saveKey)
   } catch {
-    return { state: newGame(), issue: 'Stockage local inaccessible' }
+    return { state: newGame(), issue: 'Stockage local inaccessible', blocking: true }
   }
-  if (saved !== null) {
-    const state = readSave(saved)
-    if (state) return { state }
-    try {
-      const backup = storage.getItem(backupKey)
-      const fallback = backup !== null ? readSave(backup) : undefined
-      if (fallback) {
-        return { state: fallback, issue: 'Sauvegarde principale illisible : copie de secours chargée.' }
-      }
-    } catch {
-      // The backup simply cannot be read.
+  if (saved === null) return { state: newGame() }
+
+  let data: unknown
+  try {
+    data = JSON.parse(saved)
+  } catch {
+    data = undefined
+  }
+  if (isRecord(data) && typeof data.schemaVersion === 'number' && data.schemaVersion > schemaVersion) {
+    // Une sauvegarde plus récente n'appartient pas à cette version : on n'y touche pas.
+    return { state: newGame(), issue: 'Version de sauvegarde plus récente : session temporaire.', blocking: true }
+  }
+  const state = validateData(data)
+  if (state) return { state }
+
+  try {
+    const backup = storage.getItem(backupKey)
+    const fallback = backup !== null ? readSave(backup) : undefined
+    if (fallback) {
+      return { state: fallback, issue: 'Sauvegarde principale illisible : copie de secours chargée.' }
     }
-    return { state: newGame(), issue: 'Sauvegarde illisible' }
+  } catch {
+    // The backup simply cannot be read.
   }
-  return { state: newGame() }
+  // Illisible : on archive l'original sous racktopia.broken pour pouvoir rejouer sans
+  // écraser sa mémoire ; la clé principale sera réécrite par le premier persist().
+  try {
+    storage.setItem(brokenKey, saved)
+  } catch {
+    // Sans archivage, la session temporaire reste la seule option.
+  }
+  return { state: newGame(), issue: 'Sauvegarde illisible : original archivé sous racktopia.broken.' }
 }
 
 function readSave(raw: string): GameState | undefined {

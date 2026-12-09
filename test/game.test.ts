@@ -7,6 +7,7 @@ import { achievements } from '../src/content/achievements.ts'
 import { dailies, dailyFor } from '../src/content/dailies.ts'
 import { playToVictory } from './bot.ts'
 import { challenges } from '../src/content/challenges.ts'
+import { eventForWeek, events, isoWeek } from '../src/content/events.ts'
 import { setLocale } from '../src/content/i18n.ts'
 import { journal } from '../src/content/journal.ts'
 import type { GameState } from '../src/game/game.ts'
@@ -19,6 +20,7 @@ import {
   buyTalent,
   catchUp,
   rolloverDaily,
+  rolloverEvent,
   startDaily,
   checkAchievements,
   clickRequest,
@@ -773,6 +775,26 @@ test('le prestige verse des étincelles et conserve les talents', () => {
   assert.equal(reborn.sparks, 5)
   assert.deepEqual(reborn.talents, { prudence: 2 })
   assert.equal(reborn.parts, 12)
+})
+
+test('les événements hebdomadaires seedés modifient l’économie', () => {
+  const week = isoWeek('2026-12-09')
+  assert.equal(eventForWeek(week).id, eventForWeek(week).id)
+  const base = { ...newGame(), inventory: { pc: 10 }, contracts: ['blog', 'shop'] }
+  const calm = economy({ ...base, event: null })
+  const fair = economy({ ...base, event: 'foire' })
+  assert.ok(fair.demand > calm.demand)
+  assert.ok(
+    fair.services.find((service) => service.id === 'blog')!.revenue >
+      calm.services.find((service) => service.id === 'blog')!.revenue,
+  )
+  const rolled = rolloverEvent({ ...base, event: 'foire' }, '2026-W01')
+  assert.notEqual(rolled.event, 'foire')
+  assert.equal(rolloverEvent(rolled, '2026-W01'), rolled)
+  assert.equal(
+    events.some((entry) => entry.id === rolled.event),
+    true,
+  )
 })
 
 test('le contenu de jeu se localize en anglais', () => {

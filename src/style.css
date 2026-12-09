@@ -943,6 +943,13 @@ meter.is-warning::-moz-meter-bar {
   font: 600 0.7rem/1.2 var(--mono);
   letter-spacing: 0.08em;
 }
+.event-banner {
+  margin: 0.4rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  font-size: 0.82rem;
+}
 .save-code-row {
   padding: 0.6rem 1.1rem 0.2rem;
 }

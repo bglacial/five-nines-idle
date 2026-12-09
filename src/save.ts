@@ -1,4 +1,5 @@
 import { achievements } from './content/achievements.ts'
+import { events } from './content/events.ts'
 import { contracts, difficulties, equipment, incidents, talents, tuning, upgrades } from './content/catalog.ts'
 import type { Difficulty, TalentId } from './content/catalog.ts'
 import { newGame, serviceScale } from './game/game.ts'
@@ -94,6 +95,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     sparks,
     talents: talentLevels,
     daily,
+    event,
   } = data
   if (
     (aiReady !== undefined && typeof aiReady !== 'boolean') ||
@@ -106,7 +108,10 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     (difficulty !== undefined && (typeof difficulty !== 'string' || !Object.hasOwn(difficulties, difficulty))) ||
     (sparks !== undefined && !isCounter(sparks)) ||
     (talentLevels !== undefined && !validTalents(talentLevels)) ||
-    (daily !== undefined && daily !== null && !validDaily(daily))
+    (daily !== undefined && daily !== null && !validDaily(daily)) ||
+    (event !== undefined &&
+      event !== null &&
+      (typeof event !== 'string' || !events.some((entry) => entry.id === event)))
   )
     return undefined
   if (incident !== undefined && incident !== null) {
@@ -156,6 +161,7 @@ function withHorizons(base: GameState, data: Record<string, unknown>): GameState
     sparks: sparks ?? base.sparks,
     talents: validTalents(talentLevels) ? talentLevels : base.talents,
     daily: validDaily(daily) ? daily : base.daily,
+    event: typeof event === 'string' ? event : null,
   }
 }
 

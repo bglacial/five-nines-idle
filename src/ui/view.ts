@@ -1,6 +1,7 @@
 import { contracts, equipment, incidents, tuning, upgrades } from '../content/catalog.ts'
 import type { Equipment, Requirement, Upgrade } from '../content/catalog.ts'
 import { dailyFor } from '../content/dailies.ts'
+import { events } from '../content/events.ts'
 import { t } from '../content/i18n.ts'
 import {
   aiConditions,
@@ -477,6 +478,13 @@ export function createView(onBuy: OfferAction, onContract: OfferAction, onDaily:
       inferenceMeter.max = Math.max(stats.inferenceDemand, 1)
       inferenceMeter.value = stats.inferenceServed
       inferenceMeter.classList.toggle('is-warning', stats.inferenceServed < stats.inferenceDemand)
+      const currentEvent = state.event ? events.find((entry) => entry.id === state.event) : undefined
+      const banner = document.getElementById('event-banner')
+      if (banner) {
+        banner.hidden = !currentEvent
+        if (currentEvent)
+          banner.textContent = `${t('event.label')} : ${currentEvent.name} — ${currentEvent.description}`
+      }
       set(
         'milestone-text',
         state.victory

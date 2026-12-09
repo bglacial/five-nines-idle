@@ -1,6 +1,7 @@
 import { achievements } from '../content/achievements.ts'
 import { dailyFor } from '../content/dailies.ts'
 import { contracts, difficulties, equipment, incidents, talents, tuning, upgrades } from '../content/catalog.ts'
+import { eventForWeek, events } from '../content/events.ts'
 import type { Contract, Difficulty, Requirement, TalentId } from '../content/catalog.ts'
 
 export const scale = 1_000
@@ -23,6 +24,7 @@ export type GameState = Readonly<{
   prestiges: number
   incident: Readonly<{ id: string; left: number }> | null
   incidentCooldown: number
+  event: string | null
   stats: Readonly<{ clicks: number; earned: number; seconds: number; incidents: number; dailies: number }>
   achievements: readonly string[]
   lastSeen: number | null
@@ -50,6 +52,7 @@ export function newGame(): GameState {
     prestiges: 0,
     incident: null,
     incidentCooldown: 0,
+    event: null,
     stats: { clicks: 0, earned: 0, seconds: 0, incidents: 0, dailies: 0 },
     achievements: [],
     lastSeen: null,
@@ -67,6 +70,11 @@ export function startDaily(state: GameState, date: string): GameState {
 
 export function rolloverDaily(state: GameState, date: string): GameState {
   return state.daily && state.daily.date !== date ? { ...state, daily: null } : state
+}
+
+export function rolloverEvent(state: GameState, weekKey: string): GameState {
+  const id = eventForWeek(weekKey).id
+  return state.event === id ? state : { ...state, event: id }
 }
 
 function talentLevel(state: GameState, id: TalentId) {
@@ -176,7 +184,8 @@ export function economy(state: GameState, sampleService = false) {
   const active = state.contracts
     .filter((id) => Object.hasOwn(contracts, id) && !state.pausedContracts.includes(id))
     .concat(dailyDef ? ['daily'] : [])
-  const trafficBoost = incident?.demandMultiplier ?? 1
+  const event = state.event ? events.find((entry) => entry.id === state.event) : undefined
+  const trafficBoost = (incident?.demandMultiplier ?? 1) * (event?.demandMultiplier ?? 1)
   const demand = active.reduce((total, id) => total + (contractOf(id)?.demand ?? 0), 0) * trafficBoost
   const inferenceDemand = active.reduce((total, id) => total + (contractOf(id)?.inference ?? 0), 0) * trafficBoost
   const thermal = heat > cooling ? cooling / heat : 1
@@ -201,7 +210,13 @@ export function economy(state: GameState, sampleService = false) {
         ? inference * (baseInference > 0 ? inferenceServed / baseInference : 0)
         : (contract.demand ?? 0) * (baseDemand > 0 ? served / baseDemand : 0)
     const revenue =
-      Math.round(delivered * (contract.rate ?? tuning.creditsPerRequest) * revenueMultiplier * 10_000) / 10_000
+      Math.round(
+        delivered *
+          (contract.rate ?? tuning.creditsPerRequest) *
+          (event?.rateMultiplier ?? 1) *
+          revenueMultiplier *
+          10_000,
+      ) / 10_000
     const contractSample = inference > 0 ? Math.floor(shareInference * serviceScale) : sample
     let history = state.serviceHistory[id] ?? []
     if (contract.sla && sampleService) history = [...history.slice(-(tuning.serviceWindow - 1)), contractSample]
@@ -449,7 +464,10 @@ function advanceIncident(state: GameState, rng: () => number, demand: number, in
     return { incident: null, incidentCooldown: state.incidentCooldown - 1, incidents: state.stats.incidents }
   }
   const chance =
-    tuning.incidentChance * difficulties[state.difficulty].incident * (1 - 0.2 * talentLevel(state, 'prudence'))
+    tuning.incidentChance *
+    difficulties[state.difficulty].incident *
+    (1 - 0.2 * talentLevel(state, 'prudence')) *
+    (state.event ? (events.find((entry) => entry.id === state.event)?.incidentMultiplier ?? 1) : 1)
   if (state.contracts.length < 2 || demand + inferenceDemand === 0 || rng() >= chance) {
     return { incident: null, incidentCooldown: 0, incidents: state.stats.incidents }
   }

@@ -5,6 +5,7 @@ import { achievements } from './content/achievements.ts'
 import { challenges } from './content/challenges.ts'
 import type { Challenge } from './content/challenges.ts'
 import { contracts, equipment, incidents, tuning, upgrades } from './content/catalog.ts'
+import { eventForWeek } from './content/events.ts'
 import { createClock } from './game/clock.ts'
 import {
   activate,
@@ -18,6 +19,7 @@ import {
   buyTalent,
   resolveIncident,
   rolloverDaily,
+  rolloverEvent,
   startDaily,
   tick,
   toggleService,
@@ -31,6 +33,7 @@ import { createSound } from './ui/sound.ts'
 import { applyI18n } from './ui/i18nDom.ts'
 import { getLocale, setLocale, t } from './content/i18n.ts'
 import { loadLocale, saveLocale } from './save.ts'
+import { isoWeek } from './content/events.ts'
 import { createView, element, today } from './ui/view.ts'
 import type { Bulk } from './ui/view.ts'
 
@@ -306,6 +309,10 @@ function startGame(ownsSave: boolean) {
         career = rolloverDaily(career, date)
         state = career
       }
+      if (career.event !== eventForWeek(isoWeek(date)).id) {
+        career = rolloverEvent(career, isoWeek(date))
+        state = career
+      }
       clock.update(now)
     }
     if (refreshNeeded) {
@@ -456,6 +463,8 @@ function startGame(ownsSave: boolean) {
     career = rolloverDaily(state, today())
     state = career
   }
+  career = rolloverEvent(career, isoWeek(today()))
+  state = career
   function getLocaleValue() {
     return getLocale()
   }

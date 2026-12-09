@@ -6,6 +6,8 @@ import { createClock } from '../src/game/clock.ts'
 import { achievements } from '../src/content/achievements.ts'
 import { dailies, dailyFor } from '../src/content/dailies.ts'
 import { playToVictory } from './bot.ts'
+import { challenges } from '../src/content/challenges.ts'
+import { setLocale } from '../src/content/i18n.ts'
 import { journal } from '../src/content/journal.ts'
 import type { GameState } from '../src/game/game.ts'
 import {
@@ -771,6 +773,20 @@ test('le prestige verse des étincelles et conserve les talents', () => {
   assert.equal(reborn.sparks, 5)
   assert.deepEqual(reborn.talents, { prudence: 2 })
   assert.equal(reborn.parts, 12)
+})
+
+test('le contenu de jeu se localize en anglais', () => {
+  assert.equal(equipment.pc!.name, 'PC reconditionné')
+  assert.equal(incidents.panne!.message, 'Des cartes hors service réduisent la capacité utile.')
+  setLocale('en')
+  assert.equal(equipment.pc!.name, 'Refurbished PC')
+  assert.equal(incidents.panne!.message, 'Failed cards cut usable capacity.')
+  assert.equal(achievements.find((entry) => entry.id === 'first-click')?.name, 'First step')
+  assert.equal(challenges[0]?.name, 'First step')
+  assert.equal(journal[0]?.title, 'The garage holds')
+  assert.equal(dailies[0]?.name, 'Express delivery')
+  setLocale('fr')
+  assert.equal(equipment.pc!.name, 'PC reconditionné')
 })
 
 test('les difficultés recolorent prix, pénalités et chance d’incident', () => {

@@ -1,3 +1,4 @@
+import { pickEn } from './i18n.ts'
 import { newGame, scale } from '../game/game.ts'
 import type { GameState } from '../game/game.ts'
 import type { Stats } from './achievements.ts'
@@ -17,24 +18,45 @@ const at = (patch: Partial<GameState>): GameState => ({ ...newGame(), ...patch }
 export const challenges: readonly Challenge[] = [
   {
     id: 'premier-pas',
-    name: 'Premier pas',
-    briefing: 'Centre le garage sur la manivelle : encaisse 100 CR rien qu’au clic.',
+    get name() {
+      return pickEn('Premier pas', 'First step')
+    },
+    get briefing() {
+      return pickEn(
+        'Centre le garage sur la manivelle : encaisse 100 CR rien qu’au clic.',
+        'Center the garage on the hand crank: cash 100 CR with clicks alone.',
+      )
+    },
     timeLimit: 180,
     start: () => at({}),
     succeeded: (state) => state.balance >= 100 * scale,
   },
   {
     id: 'la-grappe',
-    name: 'La grappe',
-    briefing: '300 CR et deux contrats en poche : stabilise douze requêtes servies par seconde.',
+    get name() {
+      return pickEn('La grappe', 'The cluster')
+    },
+    get briefing() {
+      return pickEn(
+        '300 CR et deux contrats en poche : stabilise douze requêtes servies par seconde.',
+        '300 CR and two contracts in pocket: stabilize twelve served requests per second.',
+      )
+    },
     timeLimit: 480,
     start: () => at({ balance: 300 * scale, contracts: ['blog', 'shop'] }),
     succeeded: (_state, stats) => stats.served >= 12,
   },
   {
     id: 'surchauffe',
-    name: 'Surchauffe',
-    briefing: 'Une installation qui cuit : refroidis jusqu’à servir toute ta capacité, 36 req/s.',
+    get name() {
+      return pickEn('Surchauffe', 'Overheating')
+    },
+    get briefing() {
+      return pickEn(
+        'Une installation qui cuit : refroidis jusqu’à servir toute ta capacité, 36 req/s.',
+        'A setup that is cooking: cool down until you serve your whole capacity, 36 req/s.',
+      )
+    },
     timeLimit: 360,
     start: () =>
       at({
@@ -47,8 +69,15 @@ export const challenges: readonly Challenge[] = [
   },
   {
     id: 'grand-soir',
-    name: 'Le grand soir',
-    briefing: 'La salle tourne déjà : encaisse 10 000 CR de plus avant la cloche.',
+    get name() {
+      return pickEn('Le grand soir', 'The big night')
+    },
+    get briefing() {
+      return pickEn(
+        'La salle tourne déjà : encaisse 10 000 CR de plus avant la cloche.',
+        'The room already runs: cash 10,000 more CR before the bell.',
+      )
+    },
     timeLimit: 720,
     start: () =>
       at({
@@ -61,8 +90,15 @@ export const challenges: readonly Challenge[] = [
   },
   {
     id: 'marathon-sla',
-    name: 'Marathon SLA',
-    briefing: 'Cent quatre-vingts requêtes par seconde et trois engagements pro : tiens la fenêtre pleine.',
+    get name() {
+      return pickEn('Marathon SLA', 'SLA marathon')
+    },
+    get briefing() {
+      return pickEn(
+        'Cent quatre-vingts requêtes par seconde et trois engagements pro : tiens la fenêtre pleine.',
+        'One hundred eighty requests per second and three pro commitments: hold the full window.',
+      )
+    },
     timeLimit: 300,
     start: () =>
       at({

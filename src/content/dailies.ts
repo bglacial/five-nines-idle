@@ -1,3 +1,4 @@
+import { pickEn } from './i18n.ts'
 export type Daily = {
   id: string
   name: string
@@ -8,12 +9,60 @@ export type Daily = {
 
 // Pool du rendez-vous quotidien : six clients, tirés de façon déterministe par date.
 export const dailies: readonly Daily[] = [
-  { id: 'livraison', name: 'Livraison express', demand: 6, rate: 2, bonus: 400 },
-  { id: 'sondage', name: 'Sondage national', demand: 10, rate: 1.5, bonus: 600 },
-  { id: 'meteo', name: 'Radar météo', demand: 14, rate: 1.2, bonus: 800 },
-  { id: 'jeux', name: 'Tournoi de jeux', demand: 20, rate: 1.1, bonus: 1_000 },
-  { id: 'sante', name: 'Télémétrie santé', demand: 26, rate: 1, bonus: 1_200 },
-  { id: 'culture', name: 'Streaming culture', demand: 34, rate: 0.9, bonus: 1_500 },
+  {
+    id: 'livraison',
+    get name() {
+      return pickEn('Livraison express', 'Express delivery')
+    },
+    demand: 6,
+    rate: 2,
+    bonus: 400,
+  },
+  {
+    id: 'sondage',
+    get name() {
+      return pickEn('Sondage national', 'National poll')
+    },
+    demand: 10,
+    rate: 1.5,
+    bonus: 600,
+  },
+  {
+    id: 'meteo',
+    get name() {
+      return pickEn('Radar météo', 'Weather radar')
+    },
+    demand: 14,
+    rate: 1.2,
+    bonus: 800,
+  },
+  {
+    id: 'jeux',
+    get name() {
+      return pickEn('Tournoi de jeux', 'Gaming tournament')
+    },
+    demand: 20,
+    rate: 1.1,
+    bonus: 1_000,
+  },
+  {
+    id: 'sante',
+    get name() {
+      return pickEn('Télémétrie santé', 'Health telemetry')
+    },
+    demand: 26,
+    rate: 1,
+    bonus: 1_200,
+  },
+  {
+    id: 'culture',
+    get name() {
+      return pickEn('Streaming culture', 'Culture streaming')
+    },
+    demand: 34,
+    rate: 0.9,
+    bonus: 1_500,
+  },
 ]
 
 export function dailyFor(date: string): Daily {

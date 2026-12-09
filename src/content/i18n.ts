@@ -150,6 +150,10 @@ export function t(key: MessageKey, vars?: Readonly<Record<string, string | numbe
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ''))
 }
 
+export function pickEn(fr: string, en: string): string {
+  return locale === 'en' ? en : fr
+}
+
 export const messageKeys = Object.keys(dictionaries.fr) as MessageKey[]
 export const localeKeys: Record<Locale, MessageKey[]> = {
   fr: messageKeys,

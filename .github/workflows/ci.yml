@@ -19,6 +19,7 @@ jobs:
       - run: npm run test:ui
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run balance:check
       - run: npm run build
 
   e2e:

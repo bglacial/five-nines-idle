@@ -4,16 +4,16 @@ Refonte visuelle du 2026-12-09 (branche `feat/refonte-visuelle`) : brutalisme ha
 
 ## Couleur (stratégie : full palette, rôles LED nommés)
 
-| Token | Oklch | Rôle |
-| --- | --- | --- |
-| `--page` | 0.13 0.012 255 | Fond graphite bleuté, grille blueprint 32 px |
-| `--panel` / `--raised` | 0.17 / 0.21 | Surfaces empilées, ombre douce + liseré haut |
-| `--line` / `--line-strong` | 0.30 / 0.42 | Bordures visibles (brutalisme) |
-| `--text` / `--muted` | 0.93 / 0.70 | Texte, contraste ≥ 4.5:1 |
-| `--accent` | 0.86 0.19 128 | Phosphore : actions primaires, succès, progression |
-| `--warning` | 0.80 0.15 72 | Ambre : incidents, alertes, seuils SLA |
-| `--cool` | 0.78 0.11 215 | Cyan : info, refroidissement, événements |
-| `--danger` | 0.62 0.21 27 | Rouge : pertes, pénalités |
+| Token                      | Oklch          | Rôle                                               |
+| -------------------------- | -------------- | -------------------------------------------------- |
+| `--page`                   | 0.13 0.012 255 | Fond graphite bleuté, grille blueprint 32 px       |
+| `--panel` / `--raised`     | 0.17 / 0.21    | Surfaces empilées, ombre douce + liseré haut       |
+| `--line` / `--line-strong` | 0.30 / 0.42    | Bordures visibles (brutalisme)                     |
+| `--text` / `--muted`       | 0.93 / 0.70    | Texte, contraste ≥ 4.5:1                           |
+| `--accent`                 | 0.86 0.19 128  | Phosphore : actions primaires, succès, progression |
+| `--warning`                | 0.80 0.15 72   | Ambre : incidents, alertes, seuils SLA             |
+| `--cool`                   | 0.78 0.11 215  | Cyan : info, refroidissement, événements           |
+| `--danger`                 | 0.62 0.21 27   | Rouge : pertes, pénalités                          |
 
 Interdits appliqués : pas de texte en dégradé, pas de bordure latérale colorée (les toasts ont bordure complète + fond teinté), pas de glassmorphism, pas de hero-metric marketing (le solde est une lecture d'instrument).
 
